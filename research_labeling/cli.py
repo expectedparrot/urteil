@@ -606,17 +606,29 @@ def render_export() -> str:
     return "\n".join(
         [
             GENERATED_MARKER.rstrip(),
+            "import argparse",
             "from pathlib import Path",
             "from edsl import Results",
             "",
             "ROOT = Path(__file__).resolve().parents[1]",
-            "results = Results.load(str(ROOT / 'data' / 'results.json.gz'))",
-            "df = results.select('scenario.*', 'answer.*').to_pandas()",
-            "df.columns = [c.replace('scenario.', '').replace('answer.', 'label_') for c in df.columns]",
-            "output = ROOT / 'data' / 'cooked' / 'labeled_results.csv'",
-            "output.parent.mkdir(parents=True, exist_ok=True)",
-            "df.to_csv(output, index=False)",
-            "print(f'Exported {len(df)} rows to {output}')",
+            "",
+            "def main():",
+            "    parser = argparse.ArgumentParser()",
+            "    parser.add_argument('--results', default='data/results.json.gz', help='Path to results file (relative to project root or absolute)')",
+            "    args = parser.parse_args()",
+            "    results_path = Path(args.results)",
+            "    if not results_path.is_absolute():",
+            "        results_path = ROOT / results_path",
+            "    results = Results.load(str(results_path))",
+            "    df = results.select('scenario.*', 'answer.*').to_pandas()",
+            "    df.columns = [c.replace('scenario.', '').replace('answer.', 'label_') for c in df.columns]",
+            "    output = ROOT / 'data' / 'cooked' / 'labeled_results.csv'",
+            "    output.parent.mkdir(parents=True, exist_ok=True)",
+            "    df.to_csv(output, index=False)",
+            "    print(f'Exported {len(df)} rows to {output}')",
+            "",
+            "if __name__ == '__main__':",
+            "    main()",
             "",
         ]
     )
@@ -872,18 +884,24 @@ def command_labels_import(args: argparse.Namespace) -> dict[str, Any]:
     if {"row_id", "rater_id", "question_name", "label_value"}.issubset(columns):
         normalized = rows
     else:
-        skip = {id_col, "rater_id", "confidence", "rationale", "labeled_at", "source_file"}
-        question_cols = [c for c in columns if c not in skip]
+        if getattr(args, "label_columns", None):
+            pairs = parse_label_columns(args.label_columns, columns)
+            missing_cols = [col for col, _ in pairs if col not in columns]
+            if missing_cols:
+                raise LabelingError("unknown_label_column", f"Label columns not present: {', '.join(missing_cols)}")
+        else:
+            skip = {id_col, "rater_id", "confidence", "rationale", "labeled_at", "source_file"}
+            pairs = [(col, col) for col in columns if col not in skip]
         for row in rows:
-            for q in question_cols:
-                value = row.get(q, "")
+            for source_col, question in pairs:
+                value = row.get(source_col, "")
                 if value == "":
                     continue
                 normalized.append(
                     {
                         "row_id": row.get(id_col, ""),
                         "rater_id": args.rater,
-                        "question_name": q,
+                        "question_name": question,
                         "label_value": value,
                         "label_raw": value,
                         "confidence": row.get("confidence", ""),
@@ -1289,6 +1307,33 @@ def command_metrics_classification(args: argparse.Namespace) -> dict[str, Any]:
     ref = labels_for_source(rows, args.reference, args.question)
     cand = labels_for_source(rows, args.candidate, args.question)
     keys = sorted(set(ref) & set(cand))
+    warnings: list[str] = []
+
+    if not keys:
+        ref_questions = sorted({row.get("question_name", "") for row in rows if row.get("rater_id") == args.reference and row.get("question_name")})
+        cand_questions = sorted({row.get("question_name", "") for row in rows if row.get("rater_id") == args.candidate and row.get("question_name")})
+        msg = (
+            f"0 rows matched. "
+            f"Reference ({args.reference!r}) has question_name={ref_questions}, "
+            f"candidate ({args.candidate!r}) has question_name={cand_questions}."
+        )
+        common = [q for q in ref_questions if q in cand_questions]
+        if common:
+            msg += f" Did you mean --question {common[0]!r}?"
+        elif ref_questions:
+            msg += f" Did you mean --question {ref_questions[0]!r}?"
+        warnings.append(msg)
+
+    cand_label_set = set(cand.values())
+    ref_label_set = set(ref.values())
+    if keys and len(cand_label_set) <= 2 and len(ref_label_set) > 2:
+        warnings.append(
+            f"Candidate {args.candidate!r} uses binary labels {sorted(cand_label_set)}; "
+            f"reference {args.reference!r} has {len(ref_label_set)} classes "
+            f"({', '.join(sorted(ref_label_set))}). "
+            "Overall accuracy is not meaningful for this comparison."
+        )
+
     tp = fp = fn = tn = 0
     correct = 0
     labels = sorted(set(ref.values()) | set(cand.values()))
@@ -1344,7 +1389,7 @@ def command_metrics_classification(args: argparse.Namespace) -> dict[str, Any]:
         "created": [rel(metrics_dir, root)],
         "artifacts": {"metrics": rel(metrics_dir, root), "summary": rel(metrics_dir / "summary.json", root)},
         "summary": summary,
-        "warnings": [],
+        "warnings": warnings,
     }
 
 
@@ -1491,6 +1536,7 @@ def build_parser() -> argparse.ArgumentParser:
     lp.add_argument("rater")
     lp.add_argument("path")
     lp.add_argument("--id-column")
+    lp.add_argument("--label-columns", help="Comma-separated columns or source:question mappings to import as labels.")
     lp.set_defaults(func=command_labels_import)
 
     p = sub.add_parser("gold")
@@ -1517,7 +1563,7 @@ def build_parser() -> argparse.ArgumentParser:
     rp.add_argument("--field", required=True)
     rp.add_argument("--terms", required=True)
     rp.add_argument("--question", required=True)
-    rp.add_argument("--positive-label", default="Yes")
+    rp.add_argument("--positive-label", "--label", dest="positive_label", default="Yes")
     rp.add_argument("--negative-label", default="No")
     rp.set_defaults(func=command_rule_create)
     rp = rule_sub.add_parser("apply")
