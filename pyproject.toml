@@ -4,12 +4,16 @@ version = "0.1.0"
 description = "Agent-first CLI for research data labeling workflows"
 requires-python = ">=3.11"
 dependencies = [
-  "PyYAML>=6.0",
+  "PyYAML>=6.0"
 ]
 
 [project.scripts]
-labeling = "research_labeling.cli:main"
+labeling = "labeling.cli:main"
+[tool.setuptools.packages.find]
+where = ["."]
 
+[tool.setuptools.package-data]
+labeling = ["docs_content/*.md"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-
+pythonpath = ["."]

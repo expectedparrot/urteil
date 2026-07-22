@@ -59,16 +59,19 @@ LIKELY_LABEL_NAMES = {
 
 
 class LabelingError(Exception):
-    def __init__(self, code: str, message: str, path: str | None = None):
+    def __init__(self, code: str, message: str, path: str | None = None, hint: str = ""):
         super().__init__(message)
         self.code = code
         self.message = message
         self.path = path
+        self.hint = hint
 
     def to_json(self) -> dict[str, Any]:
         item = {"code": self.code, "message": self.message}
         if self.path:
             item["path"] = self.path
+        if self.hint:
+            item["hint"] = self.hint
         return item
 
 
@@ -127,6 +130,9 @@ def read_json(path: Path) -> Any:
 
 
 def emit(data: dict[str, Any], human: bool = False) -> int:
+    if data.get("command") in {"meta", "agent", "readme"} and "markdown" in data:
+        print(data["markdown"])
+        return 0 if data.get("ok") else 1
     if human:
         if data.get("ok"):
             print(data.get("message") or json.dumps(data, indent=2))
@@ -152,10 +158,10 @@ def sha256_file(path: Path) -> str:
 def load_spec(root: Path) -> dict[str, Any]:
     spec_path = root / "labeling.yaml"
     if not spec_path.exists():
-        raise LabelingError("missing_spec", "labeling.yaml does not exist.")
+        raise LabelingError("missing_spec", "labeling.yaml does not exist.", hint="Run `labeling init <dir> --csv data.csv` to create the project.")
     data = yaml.safe_load(spec_path.read_text()) or {}
     if not isinstance(data, dict):
-        raise LabelingError("invalid_spec", "labeling.yaml must contain a mapping.")
+        raise LabelingError("invalid_spec", "labeling.yaml must contain a mapping.", hint="Check labeling.yaml for YAML syntax errors.")
     return data
 
 
@@ -163,7 +169,7 @@ def spec_dataset_path(root: Path, spec: dict[str, Any]) -> Path:
     dataset = spec.get("dataset") or {}
     path = dataset.get("path")
     if not path:
-        raise LabelingError("missing_dataset_path", "dataset.path is required.", "dataset.path")
+        raise LabelingError("missing_dataset_path", "dataset.path is required.", "dataset.path", hint="Set `dataset.path` in labeling.yaml to the relative path of your CSV.")
     p = Path(path)
     return p if p.is_absolute() else root / p
 
@@ -572,6 +578,9 @@ def render_run_job() -> str:
         [
             GENERATED_MARKER.rstrip(),
             "import argparse",
+            "import os",
+            "import sys",
+            "import traceback",
             "from pathlib import Path",
             "",
             "from edsl import ScenarioList",
@@ -581,19 +590,92 @@ def render_run_job() -> str:
             "",
             "ROOT = Path(__file__).resolve().parents[2]",
             "",
+            "def _as_list(value):",
+            "    try:",
+            "        return list(value)",
+            "    except TypeError:",
+            "        return []",
+            "",
+            "def _result_answer(result):",
+            "    answer = getattr(result, 'answer', None)",
+            "    return dict(answer) if answer is not None else {}",
+            "",
+            "def _debug_keys():",
+            "    names = ['OPENAI_API_KEY', 'EXPECTED_PARROT_API_KEY', 'EDSL_API_KEY', 'ANTHROPIC_API_KEY']",
+            "    return {name: bool(os.environ.get(name)) for name in names}",
+            "",
+            "def _debug_job(args, scenarios):",
+            "    scenario_items = _as_list(scenarios)",
+            "    model_items = _as_list(model_list)",
+            "    question_names = [getattr(q, 'question_name', '<unknown>') for q in getattr(survey, 'questions', [])]",
+            "    print('[labeling-debug] sample=', args.sample or '<full>', file=sys.stderr)",
+            "    print('[labeling-debug] output=', args.output, file=sys.stderr)",
+            "    print('[labeling-debug] key_present=', _debug_keys(), file=sys.stderr)",
+            "    print('[labeling-debug] scenarios=', len(scenario_items), file=sys.stderr)",
+            "    if scenario_items:",
+            "        first = scenario_items[0]",
+            "        try:",
+            "            print('[labeling-debug] first_scenario=', dict(first), file=sys.stderr)",
+            "        except Exception:",
+            "            print('[labeling-debug] first_scenario=', repr(first), file=sys.stderr)",
+            "    print('[labeling-debug] questions=', question_names, file=sys.stderr)",
+            "    print('[labeling-debug] models=', [repr(m) for m in model_items], file=sys.stderr)",
+            "",
+            "def _debug_results(results):",
+            "    rows = _as_list(results)",
+            "    print('[labeling-debug] result_rows=', len(rows), file=sys.stderr)",
+            "    if not rows:",
+            "        return False",
+            "    question_names = [getattr(q, 'question_name', '<unknown>') for q in getattr(survey, 'questions', [])]",
+            "    missing_by_question = {name: 0 for name in question_names}",
+            "    rows_with_any_answer = 0",
+            "    rows_with_raw_response = 0",
+            "    rows_with_prompt = 0",
+            "    for row in rows:",
+            "        answer = _result_answer(row)",
+            "        if any(value is not None for value in answer.values()):",
+            "            rows_with_any_answer += 1",
+            "        for name in question_names:",
+            "            if answer.get(name) is None:",
+            "                missing_by_question[name] = missing_by_question.get(name, 0) + 1",
+            "        if getattr(row, 'raw_model_response', None):",
+            "            rows_with_raw_response += 1",
+            "        if getattr(row, 'prompt', None):",
+            "            rows_with_prompt += 1",
+            "    print('[labeling-debug] rows_with_any_answer=', rows_with_any_answer, file=sys.stderr)",
+            "    print('[labeling-debug] rows_with_raw_response=', rows_with_raw_response, file=sys.stderr)",
+            "    print('[labeling-debug] rows_with_prompt=', rows_with_prompt, file=sys.stderr)",
+            "    print('[labeling-debug] missing_by_question=', missing_by_question, file=sys.stderr)",
+            "    first = rows[0]",
+            "    print('[labeling-debug] first_answer=', _result_answer(first), file=sys.stderr)",
+            "    print('[labeling-debug] first_prompt=', getattr(first, 'prompt', None), file=sys.stderr)",
+            "    print('[labeling-debug] first_raw_model_response=', getattr(first, 'raw_model_response', None), file=sys.stderr)",
+            "    return rows_with_any_answer > 0",
+            "",
             "def main():",
             "    parser = argparse.ArgumentParser()",
             "    parser.add_argument('--sample', help='CSV sample file to label')",
             "    parser.add_argument('--output', default='data/results', help='Output path without .json.gz')",
+            "    parser.add_argument('--debug', action='store_true', help='Print job/result diagnostics to stderr')",
             "    args = parser.parse_args()",
             "    scenarios = ScenarioList.from_source('csv', args.sample) if args.sample else scenario_list",
             "    output = Path(args.output)",
             "    if not output.is_absolute():",
             "        output = ROOT / output",
             "    output.parent.mkdir(parents=True, exist_ok=True)",
-            "    results = survey.by(scenarios).by(model_list).run()",
+            "    if args.debug:",
+            "        _debug_job(args, scenarios)",
+            "    try:",
+            "        results = survey.by(scenarios).by(model_list).run()",
+            "    except Exception:",
+            "        print('[labeling-debug] run_failed', file=sys.stderr)",
+            "        traceback.print_exc()",
+            "        raise",
             "    results.save(str(output))",
             "    print(f'Saved {len(results)} results to {output}.json.gz')",
+            "    if args.debug and not _debug_results(results):",
+            "        print('[labeling-debug] no non-null answers were produced', file=sys.stderr)",
+            "        raise SystemExit(2)",
             "",
             "if __name__ == '__main__':",
             "    main()",
@@ -675,6 +757,9 @@ def command_generate(args: argparse.Namespace) -> dict[str, Any]:
         "created": [rel(gen_root, root)],
         "artifacts": {"generated": rel(gen_root, root), "files": list(files)},
         "warnings": warnings,
+        "next": [
+            {"command": "labeling sample --n 20", "reason": "Create a small sample before running the full dataset."},
+        ],
     }
 
 
@@ -731,6 +816,7 @@ def command_sample(args: argparse.Namespace) -> dict[str, Any]:
         "created": [rel(path, root), rel(manifest_path, root)],
         "artifacts": {"sample": rel(path, root), "manifest": rel(manifest_path, root)},
         "warnings": [],
+        "next": [{"command": "labeling plan sample --latest", "reason": "Generate the shell command to run the sample."}],
     }
 
 
@@ -782,6 +868,8 @@ def command_plan(args: argparse.Namespace) -> dict[str, Any]:
     append_event(root, {"command": "plan", "kind": kind, "plan": rel(path, root)})
     plan["created"] = [rel(path, root)]
     plan["artifacts"] = {"plan": rel(path, root)}
+    record_cmd = f"labeling record run --kind {kind} --results {commands[0]['expected_outputs'][0]}"
+    plan["next"] = [{"command": record_cmd, "reason": "Record the run results after executing the plan commands."}]
     return plan
 
 
@@ -819,6 +907,10 @@ def command_record_run(args: argparse.Namespace) -> dict[str, Any]:
         "created": [rel(run_dir, root), rel(run_dir / "manifest.json", root)],
         "artifacts": {"run": rel(run_dir, root), "results": rel(dest, root)},
         "warnings": [],
+        "next": [
+            {"command": "labeling preview latest --human", "reason": "Review sample labels before proceeding."},
+            {"command": "labeling export", "reason": "Export final labeled CSV when ready."},
+        ],
     }
 
 
@@ -928,6 +1020,7 @@ def command_labels_import(args: argparse.Namespace) -> dict[str, Any]:
         "artifacts": {"labels_import": rel(import_dir, root), "normalized": rel(import_dir / "normalized.csv", root)},
         "rows": len(normalized),
         "warnings": [],
+        "next": [{"command": "labeling export", "reason": "Export the labeled dataset once all labels are imported."}],
     }
 
 
@@ -1434,6 +1527,7 @@ def command_export(args: argparse.Namespace) -> dict[str, Any]:
         "artifacts": {"output": rel(output, root), "export": rel(export_dir, root)},
         "rows": len(rows),
         "warnings": [],
+        "next": [{"command": "labeling report", "reason": "Generate a quality report for the labeled dataset."}],
     }
 
 
@@ -1468,6 +1562,44 @@ def command_report(args: argparse.Namespace) -> dict[str, Any]:
         "format": fmt,
         "warnings": [],
     }
+
+
+def command_docs_list(args: argparse.Namespace) -> dict[str, Any]:
+    from .docs import DOCS
+    topics = [{"topic": k, "title": v["title"], "summary": v["summary"]} for k, v in DOCS.items()]
+    if args.human:
+        lines = ["Available docs:\n"]
+        for t in topics:
+            lines.append(f"  {t['topic']:20s}  {t['summary']}")
+        return {"ok": True, "command": "docs list", "topics": topics, "message": "\n".join(lines), "warnings": []}
+    return {"ok": True, "command": "docs list", "topics": topics, "warnings": []}
+
+
+def command_docs_show(args: argparse.Namespace) -> dict[str, Any]:
+    from .docs import DOCS, load_doc
+    if args.topic not in DOCS:
+        available = ", ".join(DOCS.keys())
+        raise LabelingError(
+            "unknown_topic",
+            f"No doc '{args.topic}'.",
+            hint=f"Run `labeling docs list` to see available topics. Available: {available}",
+        )
+    text = load_doc(args.topic)
+    return {"ok": True, "command": "docs show", "topic": args.topic, "markdown": text, "message": text, "warnings": []}
+
+
+def command_docs_search(args: argparse.Namespace) -> dict[str, Any]:
+    from .docs import search_docs
+    matches = search_docs(args.query)
+    if args.human:
+        if not matches:
+            return {"ok": True, "command": "docs search", "query": args.query, "matches": [], "message": f"No results for '{args.query}'.", "warnings": []}
+        lines = [f"Results for '{args.query}':\n"]
+        for m in matches:
+            lines.append(f"  [{m['topic']}] {m['title']}")
+            lines.append(f"    {m.get('snippet', '')[:120]}")
+        return {"ok": True, "command": "docs search", "query": args.query, "matches": matches, "message": "\n".join(lines), "warnings": []}
+    return {"ok": True, "command": "docs search", "query": args.query, "matches": matches, "warnings": []}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1608,6 +1740,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--format", default="html", choices=["html", "markdown"])
     p.add_argument("--output", help="Output path (default: writeup/report.html or writeup/report.md)")
     p.set_defaults(func=command_report)
+
+    p = sub.add_parser("docs", help="Read built-in documentation.")
+    docs_sub = p.add_subparsers(dest="docs_command", required=True)
+    dp = docs_sub.add_parser("list", help="List available doc topics.")
+    dp.set_defaults(func=command_docs_list)
+    dp = docs_sub.add_parser("show", help="Show a doc topic.")
+    dp.add_argument("topic", help="Topic name (e.g. overview, getting-started, workflow, data-model, troubleshooting)")
+    dp.set_defaults(func=command_docs_show)
+    dp = docs_sub.add_parser("search", help="Search docs by keyword.")
+    dp.add_argument("query", help="Search query")
+    dp.set_defaults(func=command_docs_search)
 
     return parser
 

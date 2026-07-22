@@ -6,7 +6,7 @@ from pathlib import Path
 
 import yaml
 
-from research_labeling.cli import main
+from labeling.cli import main
 
 
 def run_cli(capsys, argv: list[str]) -> dict:

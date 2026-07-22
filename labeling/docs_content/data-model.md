@@ -1,0 +1,227 @@
+# Data Model
+
+Reference for `labeling.yaml` structure, `.labeling/` directory layout, and key file formats.
+
+---
+
+## `labeling.yaml`
+
+The primary task spec. Edited by the user or agent; validated and snapshotted by the CLI.
+
+```yaml
+version: 1
+
+dataset:
+  path: data/uploaded/articles.csv     # relative to project root
+  id_column: article_id                # unique row identifier
+  columns_used:                        # columns included in generated prompts
+    - title
+    - body
+  gold_columns:                        # map CSV column → question name (excluded from prompts)
+    true_label: topic
+
+task:
+  name: topic_classification
+  description: "Classify articles by topic."
+  use_external_knowledge: false
+  ambiguous_policy: mark_unclear       # or: skip, require_confidence
+
+model:
+  service: openai
+  name: null                           # null = use EDSL default
+  temperature: 0
+
+# Or multiple models:
+models:
+  - service: openai
+    name: gpt-4o-mini
+    temperature: 0
+  - service: anthropic
+    name: claude-haiku-4-5-20251001
+    temperature: 0
+
+questions:
+  - name: topic                        # must be a valid Python identifier
+    type: multiple_choice              # yes_no | multiple_choice | list | free_text | number
+    prompt: >
+      What is the primary topic of this article?
+    fields:                            # columns referenced in the prompt
+      - title
+      - body
+    options:
+      - World
+      - Sports
+      - Business
+      - Science & Technology
+
+  - name: mentions_ai
+    type: yes_no
+    prompt: Does this article mention AI?
+    fields: [title, body]
+
+  - name: ai_tools
+    type: list
+    prompt: List the AI tools mentioned.
+    fields: [title, body]
+    skip_if: "{{ mentions_ai.answer }} == 'No'"
+
+quality:
+  sample_size: 20
+  require_user_approval_before_full_run: true
+```
+
+### Question types
+
+| Type | EDSL class | Output |
+|------|-----------|--------|
+| `yes_no` | `QuestionYesNo` | `"Yes"` or `"No"` |
+| `multiple_choice` | `QuestionMultipleChoice` | one option string |
+| `list` | `QuestionList` | JSON-serialized list |
+| `free_text` | `QuestionFreeText` | string |
+| `number` | `QuestionNumerical` | numeric string |
+
+---
+
+## `.labeling/` Directory Layout
+
+```
+.labeling/
+  events/
+    20260421T153000Z_init.jsonl        # one file per command, append-only
+  datasets/
+    dataset_20260421T153000Z.json      # profile from init
+    profile_20260421T153122Z.json      # profile from inspect
+  specs/
+    spec_20260421T153245Z.yaml         # snapshots on validate/generate
+  generated/
+    gen_20260421T153300Z/
+      manifest.json
+      edsl_jobs/job_a/study_survey.py
+      edsl_jobs/job_a/study_scenario_list.py
+      edsl_jobs/job_a/study_model_list.py
+      edsl_jobs/job_a/run_job.py
+      analysis/export_labeled_csv.py
+  samples/
+    sample_20260421T153500Z_random_n20.csv
+    sample_20260421T153500Z_random_n20.json
+  plans/
+    plan_20260421T153600Z_sample.json
+  runs/
+    run_20260421T160000Z_sample/
+      manifest.json
+      results.json.gz                  # copy of the results file (or reference)
+  labels/
+    import_20260421T163000Z_model_v1/
+      manifest.json
+      original.csv                     # source file as imported
+      normalized.csv                   # converted to long format
+  gold/
+    gold_20260421T164500Z_gold/
+      manifest.json
+      original.csv
+      normalized.csv
+  rules/
+    rule_20260421T171300Z_keywords/
+      manifest.json
+      labels.csv
+  aggregations/
+    aggregation_20260421T170200Z_majority_vote/
+      manifest.json
+      aggregated_labels.csv
+      disagreements.csv
+      ties.csv
+  metrics/
+    classification_20260421T170500Z/
+      manifest.json
+      summary.json
+      confusion.csv
+      disagreements.csv
+  exports/
+    export_20260421T171500Z/
+      manifest.json
+      labeled_results.csv              # copy of the final output
+  manifests/
+    latest.json                        # mutable pointer to latest artifacts
+```
+
+---
+
+## Normalized Label Format
+
+All label sources (model runs, human imports, rules, aggregations) are normalized into the same long format:
+
+```
+row_id          unique row identifier
+rater_id        who/what produced this label (e.g. "model_v1", "alice", "majority_vote")
+question_name   which question this label answers (e.g. "topic")
+label_value     the label (e.g. "Sports")
+label_raw       raw value before any normalization
+confidence      optional confidence score
+rationale       optional free-text explanation
+labeled_at      timestamp
+source_file     path to the source file
+```
+
+This format enables mixing labels from different sources in metrics and aggregation without schema changes.
+
+### Example normalized label row
+
+```csv
+row_id,rater_id,question_name,label_value,label_raw,confidence,rationale,labeled_at,source_file
+article_001,model_v1,topic,Sports,Sports,,,,.labeling/runs/run_.../results.json.gz
+```
+
+---
+
+## `latest.json` — Mutable Pointer
+
+`.labeling/manifests/latest.json` is the only mutable file. It points to the most recent artifact of each type:
+
+```json
+{
+  "spec": ".labeling/specs/spec_20260421T153245Z.yaml",
+  "spec_sha256": "abc123...",
+  "dataset": ".labeling/datasets/dataset_20260421T153000Z.json",
+  "dataset_path": "data/uploaded/articles.csv",
+  "sample": ".labeling/samples/sample_20260421T153500Z_random_n20.csv",
+  "plan": ".labeling/plans/plan_20260421T153600Z_sample.json",
+  "run": ".labeling/runs/run_20260421T160000Z_sample",
+  "labels_import": ".labeling/labels/import_20260421T163000Z_model_v1",
+  "export": ".labeling/exports/export_20260421T171500Z"
+}
+```
+
+Use `labeling status` to see `latest.json`. Pass `latest` as a target argument to reference it implicitly:
+```bash
+labeling preview latest
+labeling gold validate latest
+labeling gold show latest
+```
+
+---
+
+## Aggregated Label Format
+
+Aggregation output (`aggregated_labels.csv`) has additional columns:
+
+```
+row_id
+question_name
+aggregate_id          name of this aggregation artifact
+aggregate_method      "majority-vote", etc.
+label_value           the aggregated label
+label_raw             JSON dict of vote counts, e.g. {"Sports": 2, "World": 1}
+support_count         votes for the winning label
+source_count          total votes cast
+source_raters         comma-separated rater IDs that contributed
+tie_status            "tie" or "none"
+missing_count         raters that had no label for this row
+aggregation_status    "ok" or "tie"
+```
+
+---
+
+## Next Steps
+
+- `labeling docs show troubleshooting` — error codes and fixes
+- `labeling docs show workflow` — phase guide
