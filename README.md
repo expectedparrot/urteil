@@ -26,6 +26,46 @@ The CLI is available as either `labeling` or `python -m labeling`.
 
 Read the [worked HTML tutorial](docs/index.html) for an end-to-end labeling project and the explicit `Jobs.ep` → `ep run` → `Results.ep` handoff.
 
+## Give this to your coding agent
+
+Copy this block into Codex or another coding agent from the repository that
+contains the dataset you want to label:
+
+```text
+Help me build and run an auditable LLM-assisted data-labeling study with
+Labeling and EDSL.
+
+Install the current Labeling repository and its dependencies:
+
+python -m pip install --upgrade \
+  "research-labeling @ git+https://github.com/expectedparrot/labeling.git"
+
+Verify that `labeling --help` and `ep --help` both work. Then run
+`labeling docs show getting-started` and treat the bundled guidance as the
+source of truth.
+
+Help me identify the input CSV, stable row-ID column, prompt-visible columns,
+label questions, answer options, ambiguity policy, model configuration, and any
+available human or gold labels. Prevent target leakage and preserve raw source
+columns. Initialize the project, edit labeling.yaml, inspect the dataset, and
+validate the spec.
+
+Use Labeling to build portable EDSL Jobs artifacts. Labeling must never execute
+model inference itself: `ep` is exclusively responsible for running Jobs.ep and
+writing Results.ep. Inspect each generated job and show me its model, scenario
+count, question count, output path, and cost risk before execution.
+
+Always start with a small sample. Do not run any `ep run` command that may incur
+model cost until I explicitly approve it. After the sample run, record the
+Results.ep artifact with Labeling, preview representative labels and edge cases,
+and revise the rubric if needed. Obtain separate approval before the full run.
+
+After the full run, preserve the audit trail under .labeling/, evaluate against
+gold labels or inter-rater disagreement when available, export the final labeled
+CSV, and generate a report. Run `labeling status` after each completed phase and
+follow its returned next actions. Never edit .labeling/ records by hand.
+```
+
 ## Start here
 
 ```bash
@@ -264,3 +304,7 @@ For full options, run `labeling <subcommand> --help`.
 <!-- id: labeling/json -->
 
 labeling commands use structured responses for agent workflows. Treat validation errors, missing dataset columns, invalid question specs, unknown label sources, missing gold labels, and export conflicts as recoverable project-state issues: fix the spec or import state, rerun `labeling validate` or `labeling status`, then continue.
+
+## License
+
+Labeling is released under the [MIT License](LICENSE).
