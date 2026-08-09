@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A practical tutorial for auditable LLM-assisted data labeling with Labeling and EDSL.">
+  <title>Labeling — an auditable LLM-as-rater workflow</title>
+  <style>
+    :root{--ink:#18332a;--muted:#62736d;--paper:#f4f3ec;--card:#fffef9;--green:#397a4f;--dark:#173c29;--lime:#cce8a5;--line:#d8ddd7;--code:#14261f}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.65 ui-sans-serif,system-ui,-apple-system,sans-serif}
+    nav{position:sticky;top:0;z-index:2;display:flex;gap:18px;overflow:auto;padding:10px 24px;background:var(--dark);font-size:.84rem}nav a{color:#e4f0e7;text-decoration:none;white-space:nowrap}
+    main{max-width:980px;margin:auto;padding:48px 28px 96px}header{display:grid;grid-template-columns:1.1fr .9fr;align-items:center;gap:32px;padding:30px 0 52px;border-bottom:1px solid var(--line)}
+    header img{width:100%;background:white;border:1px solid var(--line);border-radius:18px}.eyebrow{color:var(--green);font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+    h1{margin:.15em 0;font:700 clamp(3.2rem,8vw,6.5rem)/.88 Georgia,serif;letter-spacing:-.06em}h2{margin:2.5em 0 .65em;font:700 2.1rem/1.15 Georgia,serif}h3{margin:0 0 .35em}
+    .lede{max-width:690px;font:1.28rem/1.48 Georgia,serif;color:#385248}.loop,.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin:30px 0}.grid{grid-template-columns:1fr 1fr}
+    .step,.card,.callout{padding:20px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 5px 18px #17352b0a}.step b{display:block;color:var(--green);font-size:.77rem;text-transform:uppercase}.callout{border-left:6px solid var(--green)}
+    pre{position:relative;overflow:auto;padding:22px;color:#dff5e6;background:var(--code);border-radius:14px;font:14px/1.62 ui-monospace,SFMono-Regular,Consolas,monospace}code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}p code,li code{padding:.12em .35em;background:#e8ece6;border-radius:4px;font-size:.9em}
+    table{width:100%;border-collapse:collapse;background:var(--card)}th,td{padding:12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}th{color:var(--green)}.pill{display:inline-block;padding:4px 12px;background:var(--lime);border-radius:999px;font-size:.82rem;font-weight:750}
+    footer{margin-top:70px;padding-top:25px;color:var(--muted);border-top:1px solid var(--line)}@media(max-width:760px){header,.loop,.grid{grid-template-columns:1fr}main{padding-top:28px}header img{order:-1}}
+  </style>
+</head>
+<body>
+<nav aria-label="Tutorial contents"><a href="#start">Start</a><a href="#spec">Define</a><a href="#jobs">Build Jobs</a><a href="#sample">Sample</a><a href="#full">Full run</a><a href="#quality">Quality</a><a href="#recover">Recover</a></nav>
+<main>
+  <header id="start">
+    <div><div class="eyebrow">Expected Parrot · Worked tutorial</div><h1>Label with an audit trail.</h1><p class="lede">Turn a CSV and a labeling rubric into inspectable EDSL Jobs, review a low-cost sample, and preserve every result and decision without hiding model execution.</p></div>
+    <img src="assets/labeling-parrot.png" alt="A green parrot using a labeling gun beside the letter E">
+  </header>
+
+  <div class="loop">
+    <div class="step"><b>1 · Define</b>Write an explicit rubric in <code>labeling.yaml</code>.</div>
+    <div class="step"><b>2 · Build</b>Create a portable, inspectable <code>Jobs.ep</code>.</div>
+    <div class="step"><b>3 · Run</b>Approve the plan and hand the job to <code>ep</code>.</div>
+    <div class="step"><b>4 · Verify</b>Preview, compare, aggregate, export, and report.</div>
+  </div>
+
+  <section>
+    <h2>Install and orient</h2>
+    <pre><code>pip install "git+https://github.com/expectedparrot/labeling.git"
+
+labeling docs show getting-started
+labeling --help</code></pre>
+    <p>Labeling owns study definition and provenance. <span class="pill">Labeling never runs model jobs</span> Execution belongs exclusively to the <code>ep</code> CLI.</p>
+  </section>
+
+  <section id="spec">
+    <h2>1. Initialize a project</h2>
+    <p>Suppose <code>comments.csv</code> contains <code>comment_id</code> and <code>comment_text</code>. Keep a stable row ID, expose only task-relevant fields, and hide any existing labels that could leak the answer.</p>
+    <pre><code>labeling init comments-labeling \
+  --csv data/comments.csv \
+  --id-column comment_id \
+  --columns-used comment_text \
+  --copy-csv
+
+cd comments-labeling
+labeling inspect</code></pre>
+    <p>Edit <code>labeling.yaml</code> so every question has one clear judgment and an operational rubric:</p>
+    <pre><code>questions:
+  - name: stance
+    type: multiple_choice
+    prompt: >-
+      Classify the author's stance toward the proposed rule.
+      Use unclear when the text contains no interpretable position.
+    fields: [comment_text]
+    options: [support, oppose, mixed, unclear]
+
+model:
+  service: openai
+  name: gpt-4o-mini
+  temperature: 0</code></pre>
+    <div class="callout"><strong>Rubric checkpoint.</strong> Define inclusion, exclusion, ambiguity, and borderline cases before scaling. A model cannot repair an underspecified label.</div>
+  </section>
+
+  <section id="jobs">
+    <h2>2. Validate and build the full job</h2>
+    <pre><code>labeling validate
+labeling generate
+ep inspect edsl_jobs/job_a/jobs.ep</code></pre>
+    <p><code>labeling generate</code> constructs an EDSL Survey, ScenarioList, and ModelList and serializes them together as <code>edsl_jobs/job_a/jobs.ep</code>. It does not contact a model provider. Inspect the artifact before execution.</p>
+    <table><thead><tr><th>Tool</th><th>Responsibility</th></tr></thead><tbody>
+      <tr><td><code>labeling</code></td><td>Validate the study, build Jobs, sample, plan, record, preview, evaluate, aggregate, export, and report.</td></tr>
+      <tr><td><code>ep</code></td><td>Inspect costs and execute a reviewed Jobs artifact, producing a portable Results artifact.</td></tr>
+      <tr><td>Agent + user</td><td>Judge the rubric, approve spending, inspect sample quality, and decide whether to scale.</td></tr>
+    </tbody></table>
+  </section>
+
+  <section id="sample">
+    <h2>3. Sample before spending at scale</h2>
+    <pre><code>labeling sample --n 30 --strategy random
+labeling plan sample --latest</code></pre>
+    <p>The sample command writes both the sampled rows and <code>edsl_jobs/job_a/sample_jobs.ep</code>. The plan returns an argv array equivalent to:</p>
+    <pre><code>ep run edsl_jobs/job_a/sample_jobs.ep \
+  --output data/results.sample.ep</code></pre>
+    <p>Only run that command after reviewing the model, question wording, scenario count, output path, and cost risk. Then bring the result back into the audit store:</p>
+    <pre><code>labeling record run --kind sample \
+  --results data/results.sample.ep
+labeling preview latest --human</code></pre>
+    <div class="grid">
+      <div class="card"><h3>Revise when</h3><p>Options overlap, rationales reveal inconsistent interpretations, leakage is visible, or important edge cases are missing.</p></div>
+      <div class="card"><h3>Scale when</h3><p>The rubric behaves consistently, ambiguous rows are handled intentionally, and the user approves the full-run plan.</p></div>
+    </div>
+  </section>
+
+  <section id="full">
+    <h2>4. Run the full dataset</h2>
+    <pre><code>labeling plan full</code></pre>
+    <p>The returned plan has <code>requires_user_approval: true</code>. After explicit approval, run its exact command:</p>
+    <pre><code>ep run edsl_jobs/job_a/jobs.ep \
+  --output data/results.ep
+
+labeling record run --kind full --results data/results.ep
+labeling preview latest --human</code></pre>
+    <p>Labeling accepts portable <code>Results.ep</code> artifacts for recorded EDSL runs. The separation makes paid execution explicit and lets the same job and result be inspected independently.</p>
+  </section>
+
+  <section id="quality">
+    <h2>5. Measure quality and export</h2>
+    <pre><code># Optional gold-standard comparison
+labeling gold import data/gold.csv \
+  --id-column comment_id --label-columns stance
+labeling metrics classification \
+  --reference gold --candidate model_v1 --question stance
+
+# Optional multi-rater aggregation
+labeling aggregate create --method majority-vote \
+  --raters model_a,model_b --question stance
+
+labeling export --final-label-source model_v1 \
+  --output data/cooked/labeled_comments.csv
+labeling report --format html</code></pre>
+    <p>If no gold labels exist, report disagreement and review representative errors instead of presenting agreement as accuracy. Preserve raw source columns and stable row IDs in the final export.</p>
+  </section>
+
+  <section id="recover">
+    <h2>6. Recover and continue</h2>
+    <pre><code>labeling status
+labeling docs list
+labeling docs search "gold labels"
+labeling docs show troubleshooting</code></pre>
+    <p><code>labeling.yaml</code> is the editable study definition. <code>.labeling/</code> is the append-only audit store for specs, samples, Jobs, plans, Results, metrics, exports, and reports. Use the CLI instead of editing audit records by hand.</p>
+  </section>
+
+  <footer>Labeling builds the evidence pipeline; <code>ep</code> runs the jobs. Start small, inspect everything, and make the approval boundary visible.</footer>
+</main>
+</body>
+</html>

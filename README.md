@@ -1,7 +1,38 @@
-# labeling — agent-first LLM-as-rater data labeling workflow
+# Labeling
 <!-- id: labeling/labeling -->
 
-labeling manages LLM-as-rater projects for datasets that need structured labels, gold-standard comparison, rule baselines, multi-rater aggregation, metrics, exports, and reports. The agent helps the user turn a vague labeling goal into a `labeling.yaml` spec, generate EDSL jobs, run low-cost samples, inspect quality, record full runs, aggregate label sources, and export final labels with an audit trail.
+![A green parrot operating a labeling gun beside the letter E](docs/assets/labeling-parrot.png)
+
+Labeling is an agent-first CLI for reproducible LLM-as-rater data labeling workflows. It manages datasets that need structured labels, gold-standard comparison, rule baselines, multi-rater aggregation, metrics, exports, and reports. The agent helps the user turn a vague labeling goal into a `labeling.yaml` spec, generate EDSL jobs, run low-cost samples, inspect quality, record full runs, aggregate label sources, and export final labels with an audit trail.
+
+## Install
+
+Install from GitHub:
+
+```bash
+pip install "git+https://github.com/expectedparrot/labeling.git"
+```
+
+For local development:
+
+```bash
+git clone https://github.com/expectedparrot/labeling.git
+cd labeling
+python -m pip install -e ".[dev]"
+pytest -q
+```
+
+The CLI is available as either `labeling` or `python -m labeling`.
+
+Read the [worked HTML tutorial](docs/index.html) for an end-to-end labeling project and the explicit `Jobs.ep` → `ep run` → `Results.ep` handoff.
+
+## Start here
+
+```bash
+labeling docs show getting-started
+labeling init <project-dir> --csv <dataset.csv> --id-column <id-column>
+labeling status
+```
 
 ## When to use this
 <!-- id: labeling/when-to-use -->
@@ -99,7 +130,7 @@ labeling produces:
 
 - `labeling.yaml` — project spec with dataset, questions, models, and output settings.
 - `.labeling/` — append-only audit state for samples, plans, runs, imports, gold labels, rules, aggregates, metrics, exports, and reports.
-- Generated EDSL job files under an `edsl_jobs/` directory.
+- Portable EDSL `Jobs.ep` artifacts under an `edsl_jobs/` directory.
 - Sample manifests and run plans for staged approval.
 - Imported label results, previews, gold comparisons, rule baselines, aggregate labels, metrics, final exports, and report artifacts.
 
@@ -112,11 +143,11 @@ Canonical sequence:
 2. Edit `labeling.yaml` with dataset path, ID column, columns used, questions, and model(s).
 3. `labeling inspect` — profile the dataset and spec context.
 4. `labeling validate` — catch missing files, bad question specs, or invalid model settings.
-5. `labeling generate` — create EDSL job files.
+5. `labeling generate` — create the portable full-dataset `Jobs.ep` artifact.
 6. `labeling sample` — select a low-cost sample.
 7. `labeling plan sample --latest` — get the exact command and run plan for the latest sample.
-8. Run the generated EDSL job outside the CLI when approved.
-9. `labeling record run --kind sample --results data/results.sample.json.gz` — register the EDSL results in the audit store.
+8. Run the returned `ep run ...` command outside Labeling when approved.
+9. `labeling record run --kind sample --results data/results.sample.ep` — register the EDSL results in the audit store.
 10. `labeling preview` — review sample quality with the user.
 11. Revise spec if needed, then run the full job.
 12. Optional: `labeling gold`, `labeling rule`, `labeling metrics`, and `labeling aggregate`.
@@ -152,7 +183,7 @@ Output: a validated spec, generated EDSL job, sample manifest, and run plan for 
 After running the plan command from the generated output, record the EDSL results:
 
 ```bash
-labeling record run --kind sample --results data/results.sample.json.gz
+labeling record run --kind sample --results data/results.sample.ep
 labeling preview latest --human
 ```
 
@@ -181,7 +212,7 @@ labeling export --final-label-source majority --output outputs/majority_labels.c
 
 Output: an aggregate label source that can be exported or evaluated.
 
-Use `labeling labels import` for CSV-style model, human, rule, or aggregate label files. Do not pass an EDSL `.json.gz` results file to `labels import`; record those with `labeling record run --kind sample --results ...` or `--kind full --results ...`, then use `labeling preview` or the generated `analysis/export_labeled_csv.py` helper.
+Use `labeling labels import` for CSV-style model, human, rule, or aggregate label files. Record EDSL `Results.ep` artifacts with `labeling record run --kind sample --results ...` or `--kind full --results ...`; do not pass them to `labels import`.
 
 ## Quick command reference
 <!-- id: labeling/commands -->
@@ -227,7 +258,7 @@ For full options, run `labeling <subcommand> --help`.
 ## State contract
 <!-- id: labeling/state -->
 
-`.labeling/` is the append-only audit store for project events, samples, generated jobs, run records, imported labels, gold labels, rule baselines, aggregates, metrics, exports, and reports. `labeling.yaml` is the editable project spec. Generated EDSL files and exported CSVs are derived artifacts; preserve the audit store when rerunning or revising labels.
+`.labeling/` is the append-only audit store for project events, samples, generated jobs, run records, imported labels, gold labels, rule baselines, aggregates, metrics, exports, and reports. `labeling.yaml` is the editable project spec. Generated EDSL Jobs artifacts and exported CSVs are derived artifacts; preserve the audit store when rerunning or revising labels.
 
 ## JSON output and error codes
 <!-- id: labeling/json -->

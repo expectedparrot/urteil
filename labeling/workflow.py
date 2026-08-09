@@ -3,7 +3,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-
 CHECKLISTS: dict[str, list[str]] = {
     "init": [
         "Create a project: `labeling init <dir> --csv path/to/data.csv`",
@@ -12,13 +11,13 @@ CHECKLISTS: dict[str, list[str]] = {
     "spec": [
         "Edit `labeling.yaml` to define your questions, dataset columns, and model.",
         "Validate: `labeling validate`",
-        "Generate runnable code: `labeling generate`",
+        "Generate a portable Jobs.ep artifact: `labeling generate`",
     ],
     "generated": [
         "Create a sample: `labeling sample --n 20`",
         "Make an execution plan: `labeling plan sample --latest`",
-        "Run the generated command in `edsl_jobs/job_a/` (outside the CLI).",
-        "Record the results: `labeling record run --kind sample --results data/results.sample.json.gz`",
+        "Run the returned `ep run` command outside Labeling.",
+        "Record the results: `labeling record run --kind sample --results data/results.sample.ep`",
     ],
     "ran": [
         "Preview results: `labeling preview latest --human`",

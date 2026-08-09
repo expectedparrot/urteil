@@ -5,7 +5,7 @@
 This document sketches a Python CLI for data-labeling exercises driven by an
 agent. The CLI should make labeling projects repeatable, auditable, and easy to
 resume. It should help an agent scaffold files, inspect datasets, define a
-labeling contract, generate runnable code, collect review decisions, and produce
+labeling contract, generate portable EDSL Jobs artifacts, collect review decisions, and produce
 final labeled data.
 
 The CLI is not intended to replace agent judgment. The agent still decides what
@@ -37,11 +37,10 @@ passed.
 - The CLI should not silently spend money by running large model jobs without an
   explicit agent-run command outside the CLI.
 - The CLI should not require every labeling project to use a web app or notebook.
-- The CLI should not hide generated code from the agent. Generated files should
-  be normal project files that can be inspected and edited.
-- The CLI should not run model labeling jobs directly. It should generate code,
-  Make targets, execution plans, and manifests that an agent can run with normal
-  shell commands.
+- The CLI should not hide generated jobs from the agent. `Jobs.ep` artifacts
+  should be normal project files that can be inspected before execution.
+- The CLI should not run model labeling jobs directly. It should generate
+  portable jobs, execution plans, and manifests for `ep` to run.
 
 ## Command Name
 
@@ -139,10 +138,8 @@ my-study/
       review_queue.csv
   edsl_jobs/
     job_a/
-      study_scenario_list.py
-      study_survey.py
-      study_model_list.py
-      run_job.py
+      jobs.ep
+      sample_jobs.ep
   analysis/
     export_labeled_csv.py
   writeup/
@@ -209,11 +206,7 @@ linked back to the prior queue.
   generated/
     gen_20260420T153300Z/
       manifest.json
-      edsl_jobs/job_a/study_scenario_list.py
-      edsl_jobs/job_a/study_survey.py
-      edsl_jobs/job_a/study_model_list.py
-      edsl_jobs/job_a/run_job.py
-      analysis/export_labeled_csv.py
+      jobs.ep
   plans/
     plan_20260420T153400Z_sample.json
     plan_20260420T155900Z_full.json
@@ -225,11 +218,11 @@ linked back to the prior queue.
   runs/
     run_20260420T160000Z_sample/
       manifest.json
-      results.json.gz
+      results.ep
       preview.csv
     run_20260420T170000Z_full/
       manifest.json
-      results.json.gz
+      results.ep
   reviews/
     review_20260420T161000Z_queue.csv
     review_20260420T163000Z_decisions.csv
@@ -522,21 +515,13 @@ labeling generate --dry-run
 Suggested behavior:
 
 - Snapshot the current spec.
-- Generate files into `.labeling/generated/gen_TIMESTAMP/`.
-- Copy generated files into working project paths unless `--dry-run` is used.
-- Refuse to overwrite hand-edited project files unless `--replace-generated` is
-  passed and the files are known to be previously generated.
+- Generate `Jobs.ep` into `.labeling/generated/gen_TIMESTAMP/`.
+- Copy it into `edsl_jobs/job_a/jobs.ep` unless `--dry-run` is used.
+- Refuse to overwrite an existing working artifact unless
+  `--replace-generated` is passed.
 
-Generated files may include:
-
-- `edsl_jobs/job_a/study_scenario_list.py`
-- `edsl_jobs/job_a/study_survey.py`
-- `edsl_jobs/job_a/study_model_list.py`
-- `edsl_jobs/job_a/run_job.py`
-- `analysis/export_labeled_csv.py`
-- Makefile targets
-- `writeup/codebook.md`
-- `writeup/report.md` starter
+Generated artifacts include `edsl_jobs/job_a/jobs.ep` for the full dataset and
+`edsl_jobs/job_a/sample_jobs.ep` after sampling.
 
 ### Plan
 
@@ -562,13 +547,13 @@ expected outputs, and preflight warnings:
   "estimated_rows": 1240,
   "commands": [
     {
-      "cwd": "edsl_jobs/job_a",
-      "argv": ["python", "run_job.py"],
-      "expected_outputs": ["data/results.json.gz"]
+      "cwd": ".",
+      "argv": ["ep", "run", "edsl_jobs/job_a/jobs.ep", "--output", "data/results.ep"],
+      "expected_outputs": ["data/results.ep"]
     }
   ],
   "record_after": {
-    "command": "labeling record run --kind full --results data/results.json.gz"
+    "command": "labeling record run --kind full --results data/results.ep"
   }
 }
 ```
@@ -616,8 +601,8 @@ labeling.
 Record outputs produced by agent-run code.
 
 ```bash
-labeling record run --kind sample --results data/results.sample.json.gz
-labeling record run --kind full --results data/results.json.gz
+labeling record run --kind sample --results data/results.sample.ep
+labeling record run --kind full --results data/results.ep
 labeling record preview --run run_20260420T160000Z_sample --path data/cooked/sample_preview.csv
 ```
 
@@ -812,7 +797,7 @@ long format regardless of the original CSV shape.
 ```bash
 labeling labels import alice data/review/alice_labels.csv
 labeling labels import bob data/review/bob_labels.csv
-labeling labels import gpt_4_1 .labeling/runs/run_20260420T160000Z_sample/results.json.gz
+labeling labels import gpt_4_1 .labeling/runs/run_20260420T160000Z_sample/results.ep
 labeling labels validate
 ```
 
@@ -1264,7 +1249,7 @@ labeling plan sample --latest
 The agent runs the generated sample command, then records the produced results:
 
 ```bash
-labeling record run --kind sample --results data/results.sample.json.gz
+labeling record run --kind sample --results data/results.sample.ep
 labeling preview latest --human
 ```
 
@@ -1278,7 +1263,7 @@ labeling plan full
 The agent runs the generated full-run command, then records and exports:
 
 ```bash
-labeling record run --kind full --results data/results.json.gz
+labeling record run --kind full --results data/results.ep
 labeling export
 labeling report
 ```
@@ -1312,7 +1297,7 @@ labeling validate
 labeling generate
 labeling sample --strategy keyword --terms "AI,ChatGPT,Copilot,LLM" --n 30
 labeling plan sample --latest
-labeling record run --kind sample --results data/results.sample.json.gz
+labeling record run --kind sample --results data/results.sample.ep
 labeling preview latest --human
 labeling review create --from latest
 ```
@@ -1352,7 +1337,7 @@ Workflow:
 labeling inspect
 labeling sample --strategy stratified --by product_area --n 50
 labeling plan sample --latest
-labeling record run --kind sample --results data/results.sample.json.gz
+labeling record run --kind sample --results data/results.sample.ep
 labeling preview latest --human
 ```
 
@@ -1364,7 +1349,7 @@ labeling validate
 labeling generate
 labeling sample --strategy random --n 50
 labeling plan sample --latest
-labeling record run --kind sample --results data/results.sample.json.gz
+labeling record run --kind sample --results data/results.sample.ep
 ```
 
 The first sample remains in `.labeling/samples/`; the revised sample and spec
@@ -1377,7 +1362,7 @@ Goal: label the full dataset, but require human review for uncertain rows.
 ```bash
 labeling approve full-run --message "User approved full run after reviewing sample."
 labeling plan full
-labeling record run --kind full --results data/results.json.gz
+labeling record run --kind full --results data/results.ep
 labeling review create --from latest --where "confidence < 0.7"
 ```
 
@@ -1415,7 +1400,7 @@ labeling validate
 labeling generate
 labeling sample --n 20
 labeling plan sample --latest
-labeling record run --kind sample --results data/results.sample.json.gz
+labeling record run --kind sample --results data/results.sample.ep
 labeling preview latest --human
 ```
 
@@ -1424,7 +1409,7 @@ After approval:
 ```bash
 labeling approve full-run --message "User approved revised spec."
 labeling plan full
-labeling record run --kind full --results data/results.json.gz
+labeling record run --kind full --results data/results.ep
 labeling export --versioned-labels
 ```
 
@@ -1476,7 +1461,7 @@ If agreement is acceptable, the user can approve a full run:
 ```bash
 labeling approve full-run --message "Human rater agreement is acceptable."
 labeling plan full
-labeling record run --kind full --results data/results.json.gz
+labeling record run --kind full --results data/results.ep
 labeling export --include-adjudicated-labels --include-aggregates
 labeling report
 ```
@@ -1503,14 +1488,14 @@ labeling validate
 labeling generate
 labeling sample --strategy ids --ids-from .labeling/gold/latest/normalized.csv --id-column document_id
 labeling plan sample --latest
-labeling record run --kind sample --results data/results.gold_eval.json.gz
+labeling record run --kind sample --results data/results.gold_eval.ep
 ```
 
 Register the model output as a candidate source and assess it:
 
 ```bash
 labeling rater add model_candidate_v1 --kind model
-labeling labels import model_candidate_v1 .labeling/runs/run_20260420T171000Z_sample/results.json.gz
+labeling labels import model_candidate_v1 .labeling/runs/run_20260420T171000Z_sample/results.ep
 labeling metrics classification --reference gold --candidate model_candidate_v1 --question privacy_risk
 labeling metrics assess-rater model_candidate_v1 --against gold --questions privacy_risk
 ```

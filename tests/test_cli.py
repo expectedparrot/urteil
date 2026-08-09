@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-import gzip
 import json
 from pathlib import Path
 
 import yaml
+from edsl import Jobs
 
+import labeling.cli as labeling_cli
 from labeling.cli import main
 
 
@@ -36,26 +37,50 @@ def test_init_validate_generate_sample_plan_record_preview(tmp_path, monkeypatch
 
     result = run_cli(capsys, ["generate"])
     assert result["ok"] is True
-    assert (project / "edsl_jobs/job_a/run_job.py").exists()
+    assert (project / "edsl_jobs/job_a/jobs.ep").exists()
+    full_jobs = Jobs.load(str(project / "edsl_jobs/job_a/jobs.ep"))
+    assert len(full_jobs.scenarios) == 3
 
     result = run_cli(capsys, ["sample", "--n", "2"])
     sample = project / result["artifacts"]["sample"]
     assert sample.exists()
+    sample_jobs = Jobs.load(str(project / result["artifacts"]["jobs"]))
+    assert len(sample_jobs.scenarios) == 2
 
     result = run_cli(capsys, ["plan", "sample", "--latest"])
-    assert result["commands"][0]["argv"][0:2] == ["python", "run_job.py"]
-    assert "--sample" in result["commands"][0]["argv"]
+    assert result["commands"][0]["argv"][0:2] == ["ep", "run"]
+    assert result["commands"][0]["argv"][2].endswith("sample_jobs.ep")
 
-    results_json = project / "data/results.sample.json"
-    write(results_json, '[{"row_id":"1","label":"Yes"}]')
-    with gzip.open(project / "data/results.sample.json.gz", "wt", encoding="utf-8") as f:
-        f.write(results_json.read_text())
+    result = run_cli(capsys, ["plan", "full"])
+    assert result["requires_user_approval"] is True
+    assert result["commands"][0]["argv"] == [
+        "ep",
+        "run",
+        "edsl_jobs/job_a/jobs.ep",
+        "--output",
+        "data/results.ep",
+    ]
 
-    result = run_cli(capsys, ["record", "run", "--kind", "sample", "--results", "data/results.sample.json.gz"])
+    results_path = project / "data/results.sample.ep"
+    write(results_path, '[{"row_id":"1","label":"Yes"}]')
+
+    result = run_cli(capsys, ["record", "run", "--kind", "sample", "--results", "data/results.sample.ep"])
     assert Path(project / result["artifacts"]["run"]).exists()
 
+    monkeypatch.setattr(labeling_cli, "read_result_preview", lambda path, max_rows: [{"row_id": "1", "label": "Yes"}])
     result = run_cli(capsys, ["preview", "latest"])
     assert result["rows"][0]["row_id"] == "1"
+
+
+def test_record_run_requires_results_ep(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    write(tmp_path / "results.json.gz", "[]")
+
+    code = main(["record", "run", "--kind", "sample", "--results", "results.json.gz"])
+    captured = capsys.readouterr()
+
+    assert code == 1
+    assert json.loads(captured.out)["errors"][0]["code"] == "invalid_results_format"
 
 
 def test_validate_rejects_unknown_columns(tmp_path, monkeypatch, capsys):

@@ -112,19 +112,14 @@ Fix any errors reported before proceeding.
 
 ---
 
-## Step 5: Generate Code
+## Step 5: Generate Jobs
 
 ```bash
 labeling generate
 ```
 
-Creates Python files in `edsl_jobs/job_a/` from `labeling.yaml`:
-- `study_survey.py` — the EDSL Survey object
-- `study_scenario_list.py` — loads your CSV as a ScenarioList
-- `study_model_list.py` — the model(s) to use
-- `run_job.py` — runs the survey and saves results
-
-Also creates `analysis/export_labeled_csv.py`.
+Creates a portable `edsl_jobs/job_a/jobs.ep` EDSL Jobs artifact from
+`labeling.yaml`. Labeling constructs and records the job but never executes it.
 
 ---
 
@@ -140,19 +135,18 @@ labeling plan sample --latest
 `plan sample` returns the exact shell command to run, e.g.:
 ```json
 {
-  "commands": [{"cwd": "edsl_jobs/job_a", "argv": ["python", "run_job.py", "--sample", "../../.labeling/samples/sample_...csv", "--output", "data/results.sample"]}]
+  "commands": [{"cwd": ".", "argv": ["ep", "run", "edsl_jobs/job_a/sample_jobs.ep", "--output", "data/results.sample.ep"]}]
 }
 ```
 
 Run that command (outside the CLI):
 ```bash
-cd edsl_jobs/job_a
-python run_job.py --sample ../../.labeling/samples/sample_....csv --output data/results.sample
+ep run edsl_jobs/job_a/sample_jobs.ep --output data/results.sample.ep
 ```
 
 Then record the results:
 ```bash
-labeling record run --kind sample --results data/results.sample.json.gz
+labeling record run --kind sample --results data/results.sample.ep
 labeling preview latest --human
 ```
 
@@ -170,9 +164,15 @@ labeling plan full
 
 This returns `requires_user_approval: true`. **Do not proceed without explicit user consent** — running the full dataset incurs model API costs.
 
+After approval, run the returned command:
+
+```bash
+ep run edsl_jobs/job_a/jobs.ep --output data/results.ep
+```
+
 After approval, run the generated command, then record:
 ```bash
-labeling record run --kind full --results data/results.json.gz
+labeling record run --kind full --results data/results.ep
 ```
 
 ---
@@ -180,7 +180,7 @@ labeling record run --kind full --results data/results.json.gz
 ## Step 8: Import Labels and Export
 
 ```bash
-labeling labels import model_v1 .labeling/runs/<run_dir>/results.json.gz
+labeling preview latest --human
 labeling export --final-label-source model_v1
 ```
 
@@ -213,7 +213,7 @@ Generates `writeup/report.html` (or `report.md` with `--format markdown`) summar
 | Generate EDSL code | `labeling generate` |
 | Create a sample | `labeling sample --n 20` |
 | Plan a sample run | `labeling plan sample --latest` |
-| Record run results | `labeling record run --kind sample --results data/results.sample.json.gz` |
+| Record run results | `labeling record run --kind sample --results data/results.sample.ep` |
 | Preview results | `labeling preview latest --human` |
 | Import labels | `labeling labels import <rater_id> <file.csv>` |
 | Export labeled CSV | `labeling export` |

@@ -48,14 +48,14 @@ After init, `labeling inspect` profiles the dataset and writes a profile to `.la
 
 ## Phase 2: spec
 
-**Condition:** `labeling.yaml` exists but no generated code in `.labeling/generated/`.
+**Condition:** `labeling.yaml` exists but no generated Jobs artifact in `.labeling/generated/`.
 
 **Goal:** Edit `labeling.yaml` to define the labeling task, then validate and generate.
 
 ```bash
 # Edit labeling.yaml with your questions
 labeling validate           # check spec is correct
-labeling generate           # create edsl_jobs/job_a/ code
+labeling generate           # create edsl_jobs/job_a/jobs.ep
 ```
 
 `validate` checks:
@@ -65,14 +65,9 @@ labeling generate           # create edsl_jobs/job_a/ code
 - Question names are unique
 - Question types are supported (`yes_no`, `multiple_choice`, `list`, `free_text`, `number`)
 
-`generate` creates:
-- `edsl_jobs/job_a/study_survey.py`
-- `edsl_jobs/job_a/study_scenario_list.py`
-- `edsl_jobs/job_a/study_model_list.py`
-- `edsl_jobs/job_a/run_job.py`
-- `analysis/export_labeled_csv.py`
-
-These files are stamped as generated and can be replaced with `--replace-generated` if you re-run after editing the spec. Hand-edited files are protected.
+`generate` creates `edsl_jobs/job_a/jobs.ep`, a portable EDSL Jobs artifact.
+Labeling does not run it. Use `--replace-generated` after reviewing an existing
+artifact when regenerating from a changed spec.
 
 ---
 
@@ -89,12 +84,12 @@ labeling plan sample --latest             # get the shell command to run
 
 The plan output includes exact commands:
 ```json
-{"commands": [{"cwd": "edsl_jobs/job_a", "argv": ["python", "run_job.py", "--sample", "../../.labeling/samples/sample_....csv", "--output", "data/results.sample"]}]}
+{"commands": [{"cwd": ".", "argv": ["ep", "run", "edsl_jobs/job_a/sample_jobs.ep", "--output", "data/results.sample.ep"]}]}
 ```
 
 Run the command externally, then record:
 ```bash
-labeling record run --kind sample --results data/results.sample.json.gz
+labeling record run --kind sample --results data/results.sample.ep
 labeling preview latest --human
 ```
 
@@ -106,7 +101,7 @@ labeling validate && labeling generate
 labeling sample --n 20
 labeling plan sample --latest
 # run externally
-labeling record run --kind sample --results data/results.sample.json.gz
+labeling record run --kind sample --results data/results.sample.ep
 labeling preview latest --human
 ```
 
@@ -187,7 +182,7 @@ After user approval:
 ```bash
 labeling plan full          # requires_user_approval: true — confirm with user first
 # run externally
-labeling record run --kind full --results data/results.json.gz
+labeling record run --kind full --results data/results.ep
 ```
 
 ---

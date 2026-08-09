@@ -1,19 +1,50 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "research-labeling"
 version = "0.1.0"
 description = "Agent-first CLI for research data labeling workflows"
+readme = "README.md"
 requires-python = ">=3.11"
+license = { file = "LICENSE" }
+authors = [{ name = "Expected Parrot, Inc." }]
+keywords = ["data-labeling", "llm", "research", "cli"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+]
 dependencies = [
+  "edsl>=1.0.8",
   "PyYAML>=6.0"
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.6",
 ]
 
 [project.scripts]
 labeling = "labeling.cli:main"
+
 [tool.setuptools.packages.find]
-where = ["."]
+include = ["labeling*"]
 
 [tool.setuptools.package-data]
 labeling = ["docs_content/*.md"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]

@@ -131,7 +131,7 @@ A results file passed to `labeling record run --results` does not exist.
 
 No run target was provided and no latest run exists.
 
-**Fix:** Run `labeling record run --kind sample --results data/results.sample.json.gz` to register a run first, or pass an explicit run directory path.
+**Fix:** Run `labeling record run --kind sample --results data/results.sample.ep` to register a run first, or pass an explicit run directory path.
 
 ---
 

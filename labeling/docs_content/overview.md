@@ -98,10 +98,8 @@ my-project/
     uploaded/data.csv        # source dataset
     cooked/labeled_results.csv
   edsl_jobs/job_a/
-    run_job.py               # generated — run with python run_job.py
-    study_survey.py          # generated
-    study_scenario_list.py   # generated
-    study_model_list.py      # generated
+    jobs.ep                  # full portable EDSL Jobs artifact
+    sample_jobs.ep           # sample portable EDSL Jobs artifact
   analysis/
     export_labeled_csv.py    # generated
   .labeling/                 # append-only audit log

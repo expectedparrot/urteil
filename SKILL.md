@@ -206,19 +206,13 @@ survey = (
 
 Before running the full dataset, test on a small random sample.
 
-```python
-# Sample 5-10 rows
-sample = scenario_list.sample(5)
-
-# Run on the sample
-from edsl import ModelList, Model
-# WebSearch + Model.available(service_name=...) — never hardcode a model name
-model_list = ModelList([Model("...")])
-
-results = survey.by(sample).by(model_list).run()
-
-# Preview results
-results.select("scenario.*", "answer.*").print(max_rows=10)
+```bash
+labeling sample --n 5
+labeling plan sample --latest
+# After reviewing the plan, run the returned command:
+ep run edsl_jobs/job_a/sample_jobs.ep --output data/results.sample.ep
+labeling record run --kind sample --results data/results.sample.ep
+labeling preview latest --human
 ```
 
 ### What to check in the preview
@@ -237,13 +231,13 @@ Present the sample results to the user via `AskUserQuestion` and ask:
 
 ## Step 4: Iterate
 
-Based on user feedback, adjust the survey and re-run on a **fresh** sample:
+Based on user feedback, adjust the survey and build a **fresh** sample job:
 
-```python
-# Draw a new sample (don't reuse the same rows)
-new_sample = scenario_list.sample(5)
-results = survey.by(new_sample).by(model_list).run()
-results.select("scenario.*", "answer.*").print(max_rows=10)
+```bash
+labeling validate
+labeling generate --replace-generated
+labeling sample --n 5
+labeling plan sample --latest
 ```
 
 Common adjustments:
@@ -259,33 +253,19 @@ Repeat until the user approves the labeling quality.
 
 ## Step 5: Run the full dataset
 
-After user approval, run the survey on all rows.
+After user approval, ask Labeling for the full-run plan. Labeling builds the
+Jobs artifact; `ep` exclusively owns execution.
 
 > **Cost check**: Before running, confirm with the user. State the number of rows and estimated cost if known. This is required by the "no silent spending" constraint.
 
-```python
-# In run_job.py (inside edsl_jobs/job_a/)
-from pathlib import Path
-from study_survey import survey
-from study_scenario_list import scenario_list
-from study_model_list import model_list
-
-_STUDY_ROOT = Path(__file__).resolve().parent.parent.parent
-output = _STUDY_ROOT / "data" / "results"
-output.parent.mkdir(parents=True, exist_ok=True)
-
-job = survey.by(scenario_list).by(model_list)
-results = job.run()
-results.save(str(output))
-print(f"Done. Saved {len(results)} results to {output}.json.gz")
+```bash
+labeling plan full
+# After explicit approval, run the returned command:
+ep run edsl_jobs/job_a/jobs.ep --output data/results.ep
+labeling record run --kind full --results data/results.ep
 ```
 
 Note: For data-labeling jobs there is typically no `agent_list` — the default agent is used. If the user wants labels from a specific persona, add agents as usual.
-
-Run via the Makefile:
-```bash
-make data
-```
 
 ---
 
@@ -299,7 +279,7 @@ from pathlib import Path
 from edsl import Results
 
 STUDY_ROOT = Path(__file__).resolve().parent.parent
-results = Results.load(str(STUDY_ROOT / "data" / "results.json.gz"))
+results = Results.load(str(STUDY_ROOT / "data" / "results.ep"))
 
 # Select scenario fields and answer fields
 df = results.select("scenario.*", "answer.*").to_pandas()
@@ -316,7 +296,7 @@ print(f"Exported {len(df)} labeled rows to {output_path}")
 Makefile target:
 
 ```makefile
-data/cooked/labeled_results.csv: analysis/export_labeled_csv.py data/results.json.gz
+data/cooked/labeled_results.csv: analysis/export_labeled_csv.py data/results.ep
 	python analysis/export_labeled_csv.py
 
 export: data/cooked/labeled_results.csv
@@ -339,7 +319,7 @@ from edsl import Results
 import matplotlib.pyplot as plt
 
 STUDY_ROOT = Path(__file__).resolve().parent.parent
-results = Results.load(str(STUDY_ROOT / "data" / "results.json.gz"))
+results = Results.load(str(STUDY_ROOT / "data" / "results.ep"))
 
 labels = results.select("answer.mentions_ai").to_list()
 counts = {}
@@ -367,7 +347,7 @@ from pathlib import Path
 from edsl import Results
 
 STUDY_ROOT = Path(__file__).resolve().parent.parent
-results = Results.load(str(STUDY_ROOT / "data" / "results.json.gz"))
+results = Results.load(str(STUDY_ROOT / "data" / "results.ep"))
 
 df = results.select("scenario.department", "answer.mentions_ai").to_pandas()
 cross_tab = pd.crosstab(df["scenario.department"], df["answer.mentions_ai"])
@@ -388,21 +368,21 @@ print(f"Saved {output}")
 .PHONY: data export PLOTS TABLES report all
 
 data:
-	cd edsl_jobs/job_a && python run_job.py
+	ep run edsl_jobs/job_a/jobs.ep --output data/results.ep
 
 export: data/cooked/labeled_results.csv
 
-data/cooked/labeled_results.csv: analysis/export_labeled_csv.py data/results.json.gz
+data/cooked/labeled_results.csv: analysis/export_labeled_csv.py data/results.ep
 	python analysis/export_labeled_csv.py
 
 PLOTS: writeup/plots/label_distribution.png
 
-writeup/plots/label_distribution.png: analysis/plot_label_distribution.py data/results.json.gz
+writeup/plots/label_distribution.png: analysis/plot_label_distribution.py data/results.ep
 	python analysis/plot_label_distribution.py
 
 TABLES: writeup/tables/cross_tab_department.csv
 
-writeup/tables/cross_tab_department.csv: analysis/table_cross_tab.py data/results.json.gz
+writeup/tables/cross_tab_department.csv: analysis/table_cross_tab.py data/results.ep
 	python analysis/table_cross_tab.py
 
 writeup/report.html: writeup/report.md PLOTS TABLES
@@ -484,8 +464,8 @@ Brief overview of the labeling task, dataset, and key findings.
 | Multi-class label | `QuestionMultipleChoice(question_name=..., question_text=..., question_options=...)` |
 | Extraction | `QuestionList(question_name=..., question_text=...)` |
 | Skip logic | `survey.add_skip_rule("q2", "{{ q1.answer }} == 'No'")` |
-| Run on sample | `survey.by(sample).by(model_list).run()` |
+| Build sample job | `labeling sample --n 5` |
+| Execute job | `ep run <jobs.ep> --output <results.ep>` |
 | Preview results | `results.select("scenario.*", "answer.*").print(max_rows=10)` |
 | Export to CSV | `results.select("scenario.*", "answer.*").to_pandas().to_csv(...)` |
-| Save results | `results.save("data/results")` |
-| Load results | `Results.load("data/results.json.gz")` |
+| Load results | `Results.load("data/results.ep")` |

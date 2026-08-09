@@ -18,6 +18,11 @@ env/
 .coverage
 htmlcov/
 
+# Labeling project state and generated jobs
+.labeling/
+edsl_jobs/
+labeling.yaml
+
 # Editor
 .DS_Store
 .idea/

@@ -96,10 +96,8 @@ quality:
   generated/
     gen_20260421T153300Z/
       manifest.json
-      edsl_jobs/job_a/study_survey.py
-      edsl_jobs/job_a/study_scenario_list.py
-      edsl_jobs/job_a/study_model_list.py
-      edsl_jobs/job_a/run_job.py
+      edsl_jobs/job_a/jobs.ep
+      edsl_jobs/job_a/sample_jobs.ep
       analysis/export_labeled_csv.py
   samples/
     sample_20260421T153500Z_random_n20.csv
@@ -109,7 +107,7 @@ quality:
   runs/
     run_20260421T160000Z_sample/
       manifest.json
-      results.json.gz                  # copy of the results file (or reference)
+      results.ep                      # copy of the Results.ep file (or reference)
   labels/
     import_20260421T163000Z_model_v1/
       manifest.json
@@ -168,7 +166,7 @@ This format enables mixing labels from different sources in metrics and aggregat
 
 ```csv
 row_id,rater_id,question_name,label_value,label_raw,confidence,rationale,labeled_at,source_file
-article_001,model_v1,topic,Sports,Sports,,,,.labeling/runs/run_.../results.json.gz
+article_001,model_v1,topic,Sports,Sports,,,,.labeling/runs/run_.../results.ep
 ```
 
 ---
