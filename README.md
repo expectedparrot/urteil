@@ -24,7 +24,7 @@ pytest -q
 
 The CLI is available as either `labeling` or `python -m labeling`.
 
-Read the [worked HTML tutorial](docs/index.html) for an end-to-end labeling project and the explicit `Jobs.ep` → `ep run` → `Results.ep` handoff.
+Read the [worked HTML tutorial](https://expectedparrot.github.io/labeling/) for an end-to-end labeling project and the explicit `Jobs.ep` → `ep run` → `Results.ep` handoff.
 
 ## Give this to your coding agent
 
