@@ -39,6 +39,7 @@ LABELING_DIRS = [
     "rules",
     "exports",
     "manifests",
+    "report_contexts",
 ]
 
 LIKELY_LABEL_NAMES = {
@@ -57,12 +58,20 @@ LIKELY_LABEL_NAMES = {
 
 
 class LabelingError(Exception):
-    def __init__(self, code: str, message: str, path: str | None = None, hint: str = ""):
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        path: str | None = None,
+        hint: str = "",
+        details: dict[str, Any] | None = None,
+    ):
         super().__init__(message)
         self.code = code
         self.message = message
         self.path = path
         self.hint = hint
+        self.details = details or {}
 
     def to_json(self) -> dict[str, Any]:
         item = {"code": self.code, "message": self.message}
@@ -70,6 +79,7 @@ class LabelingError(Exception):
             item["path"] = self.path
         if self.hint:
             item["hint"] = self.hint
+        item.update(self.details)
         return item
 
 
@@ -644,6 +654,7 @@ def command_sample(args: argparse.Namespace) -> dict[str, Any]:
         "dataset_path": rel(csv_path, root),
         "dataset_sha256": sha256_file(csv_path),
         "seed": args.seed,
+        "spec_sha256": sha256_file(root / "labeling.yaml"),
     }
     manifest_path = path.with_suffix(".json")
     write_json(manifest_path, manifest)
@@ -681,6 +692,7 @@ def command_plan(args: argparse.Namespace) -> dict[str, Any]:
     kind = args.kind
     ts = now_id()
     commands = []
+    reuse_approved_sample = None
     if kind == "sample":
         sample = args.sample or latest.get("sample")
         if not sample:
@@ -706,6 +718,54 @@ def command_plan(args: argparse.Namespace) -> dict[str, Any]:
             jobs_path = root / jobs_path
         if not jobs_path.exists():
             raise LabelingError("missing_jobs", "Full Jobs.ep artifact does not exist.", hint="Run `labeling generate`.")
+        if args.reuse_approved_sample:
+            approval_ref = latest.get("sample_approval")
+            if not approval_ref:
+                raise LabelingError(
+                    "missing_sample_approval",
+                    "No approved sample is available for reuse.",
+                    hint="Review the sample and run `labeling approve sample`.",
+                )
+            approval = read_json(root / approval_ref)
+            current_spec_sha = sha256_file(root / "labeling.yaml")
+            if approval.get("spec_sha256") != current_spec_sha:
+                raise LabelingError(
+                    "stale_sample_approval",
+                    "The approved sample used a different labeling spec or model configuration.",
+                    hint="Generate and review a new sample before requesting reuse.",
+                )
+            generated_ref = latest.get("generated")
+            generated_manifest = read_json(root / generated_ref / "manifest.json") if generated_ref else {}
+            if generated_manifest.get("spec_sha256") != current_spec_sha:
+                raise LabelingError(
+                    "stale_full_jobs",
+                    "The full Jobs.ep artifact was generated from a different spec.",
+                    hint="Run `labeling generate --replace-generated` before planning the full run.",
+                )
+            spec = load_spec(root)
+            dataset_path = spec_dataset_path(root, spec)
+            columns, dataset_rows = read_csv_rows(dataset_path)
+            id_column = (spec.get("dataset") or {}).get("id_column")
+            reused_ids = set(approval.get("row_ids") or [])
+            remaining_rows = [row for row in dataset_rows if str(row.get(id_column, "")) not in reused_ids]
+            if not remaining_rows:
+                raise LabelingError("no_remaining_rows", "The approved sample already covers every dataset row.")
+            remaining_csv = unique_path(labeling_dir(root) / "samples" / f"remaining_{ts}.csv")
+            write_csv_rows(remaining_csv, columns, remaining_rows)
+            remaining_jobs = root / "edsl_jobs" / "job_a" / "remaining_jobs.ep"
+            save_jobs_artifact(build_jobs(spec, remaining_csv), remaining_jobs, "Create labeling jobs excluding approved sample")
+            jobs_path = remaining_jobs
+            reuse_approved_sample = {
+                "approval": approval_ref,
+                "sample_run": approval["sample_run"],
+                "sample_results": approval["sample_results"],
+                "reused_row_ids": sorted(reused_ids),
+                "reused_rows": len(reused_ids),
+                "remaining_rows": len(remaining_rows),
+                "remaining_csv": rel(remaining_csv, root),
+                "remaining_jobs": rel(remaining_jobs, root),
+                "spec_sha256": current_spec_sha,
+            }
         commands.append({
             "cwd": ".",
             "argv": ["ep", "run", rel(jobs_path, root), "--output", "data/results.ep"],
@@ -723,19 +783,190 @@ def command_plan(args: argparse.Namespace) -> dict[str, Any]:
         "requires_user_approval": kind == "full",
         "commands": commands,
         "record_after": {
-            "command": f"labeling record run --kind {kind} --results {commands[0]['expected_outputs'][0]}"
+            "cwd": ".",
+            "argv": [
+                "labeling",
+                "record",
+                "run",
+                "--kind",
+                kind,
+                "--results",
+                commands[0]["expected_outputs"][0],
+            ],
         },
         "warnings": [],
     }
+    if reuse_approved_sample:
+        plan["reuse_approved_sample"] = reuse_approved_sample
     path = unique_path(labeling_dir(root) / "plans" / f"plan_{ts}_{kind}.json")
     write_json(path, plan)
     update_latest(root, {"plan": rel(path, root)})
     append_event(root, {"command": "plan", "kind": kind, "plan": rel(path, root)})
     plan["created"] = [rel(path, root)]
     plan["artifacts"] = {"plan": rel(path, root)}
-    record_cmd = f"labeling record run --kind {kind} --results {commands[0]['expected_outputs'][0]}"
-    plan["next"] = [{"command": record_cmd, "reason": "Record the run results after executing the plan commands."}]
+    plan["next"] = [
+        {
+            **plan["record_after"],
+            "reason": "Record and normalize the Results.ep artifact after `ep` finishes.",
+        }
+    ]
     return plan
+
+
+def command_approve_sample(args: argparse.Namespace) -> dict[str, Any]:
+    root = project_root()
+    ensure_store(root)
+    latest = latest_manifest(root)
+    run_ref = latest.get("sample_run") if args.run == "latest" else args.run
+    if not run_ref:
+        raise LabelingError("missing_sample_run", "No recorded sample run is available to approve.")
+    run_dir = Path(run_ref)
+    if not run_dir.is_absolute():
+        run_dir = root / run_dir
+    manifest = read_json(run_dir / "manifest.json")
+    if manifest.get("kind") != "sample":
+        raise LabelingError("not_sample_run", f"Run {manifest.get('id')!r} is not a sample run.")
+    normalized_path = run_dir / "normalized.csv"
+    if not normalized_path.exists():
+        raise LabelingError("missing_sample_labels", "The sample run has no normalized labels to approve.")
+    _, rows = read_csv_rows(normalized_path)
+    sample_manifest_ref = manifest.get("sample_manifest") or latest.get("sample_manifest")
+    sample_manifest = read_json(root / sample_manifest_ref) if sample_manifest_ref else {}
+    current_spec_sha = sha256_file(root / "labeling.yaml")
+    if sample_manifest.get("spec_sha256") != current_spec_sha:
+        raise LabelingError(
+            "stale_sample_run",
+            "The latest sample was built from a different spec or model configuration.",
+            hint="Generate and record a new sample before approving it.",
+        )
+    row_ids = sorted({row.get("row_id", "") for row in rows if row.get("row_id")})
+    approval = {
+        "id": f"approval_{now_id()}_sample",
+        "kind": "sample",
+        "approved": True,
+        "sample_run": rel(run_dir, root),
+        "sample_results": manifest["results"],
+        "label_source": manifest.get("label_source"),
+        "row_ids": row_ids,
+        "rows": len(row_ids),
+        "questions": manifest.get("questions", []),
+        "spec_sha256": current_spec_sha,
+    }
+    path = unique_path(labeling_dir(root) / "approvals" / f"{approval['id']}.json")
+    write_json(path, approval)
+    update_latest(root, {"sample_approval": rel(path, root)})
+    append_event(root, {"command": "approve sample", "approval": rel(path, root)})
+    return {
+        "ok": True,
+        "command": "approve sample",
+        "project_root": str(root),
+        "approval": approval,
+        "artifacts": {"approval": rel(path, root)},
+        "warnings": [],
+        "next": [
+            {
+                "cwd": ".",
+                "argv": ["labeling", "plan", "full", "--reuse-approved-sample"],
+                "reason": "Build the full-run plan without rerunning approved rows.",
+            }
+        ],
+    }
+
+
+NORMALIZED_LABEL_FIELDS = [
+    "row_id",
+    "rater_id",
+    "question_name",
+    "label_value",
+    "label_raw",
+    "confidence",
+    "rationale",
+    "labeled_at",
+    "source_file",
+    "model",
+    "run_id",
+]
+
+
+def _available_source_ids(root: Path) -> set[str]:
+    return {row.get("rater_id", "") for row in load_all_normalized_labels(root) if row.get("rater_id")}
+
+
+def unique_source_id(root: Path, requested: str) -> str:
+    existing = _available_source_ids(root)
+    if requested not in existing:
+        return requested
+    for index in range(2, 1000):
+        candidate = f"{requested}_{index}"
+        if candidate not in existing:
+            return candidate
+    raise LabelingError("source_collision", f"Could not allocate a unique label source based on {requested!r}.")
+
+
+def normalize_results_ep(root: Path, results_path: Path, run_id: str, source_id: str) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    try:
+        from edsl import Results
+
+        results = Results.load(str(results_path))
+    except Exception as exc:
+        raise LabelingError(
+            "invalid_results_ep",
+            f"Could not load EDSL Results artifact: {results_path}",
+            hint=str(exc),
+        ) from exc
+
+    spec = load_spec(root)
+    id_column = (spec.get("dataset") or {}).get("id_column")
+    if not id_column:
+        raise LabelingError("missing_id_column", "dataset.id_column is required to normalize recorded results.")
+    normalized: list[dict[str, Any]] = []
+    models: set[str] = set()
+    for result in results:
+        scenario = dict(getattr(result, "scenario", {}) or {})
+        answer = dict(getattr(result, "answer", {}) or {})
+        row_id = scenario.get(id_column)
+        if row_id is None or str(row_id) == "":
+            raise LabelingError(
+                "missing_result_row_id",
+                f"A Results row does not contain dataset ID column {id_column!r}.",
+                details={"available_scenario_fields": sorted(scenario)},
+            )
+        model_obj = getattr(result, "model", None)
+        model_name = str(
+            getattr(model_obj, "model", None)
+            or getattr(model_obj, "model_name", None)
+            or getattr(model_obj, "_model_", None)
+            or "unknown"
+        )
+        models.add(model_name)
+        for question, value in answer.items():
+            if value is None:
+                continue
+            normalized.append(
+                {
+                    "row_id": str(row_id),
+                    "rater_id": source_id,
+                    "question_name": str(question),
+                    "label_value": value if isinstance(value, str) else json.dumps(value, sort_keys=True),
+                    "label_raw": value if isinstance(value, str) else json.dumps(value, sort_keys=True),
+                    "confidence": "",
+                    "rationale": "",
+                    "labeled_at": "",
+                    "source_file": rel(results_path, root),
+                    "model": model_name,
+                    "run_id": run_id,
+                }
+            )
+    questions = sorted({row["question_name"] for row in normalized})
+    row_ids = sorted({row["row_id"] for row in normalized})
+    coverage = {question: len({row["row_id"] for row in normalized if row["question_name"] == question}) for question in questions}
+    return normalized, {
+        "rows": len(row_ids),
+        "labels": len(normalized),
+        "questions": questions,
+        "question_coverage": coverage,
+        "models": sorted(models),
+    }
 
 
 def command_record_run(args: argparse.Namespace) -> dict[str, Any]:
@@ -761,6 +992,48 @@ def command_record_run(args: argparse.Namespace) -> dict[str, Any]:
         dest = results
     else:
         shutil.copy2(results, dest)
+    source_id = unique_source_id(root, args.label_source or f"{args.kind}_run")
+    normalized, coverage = normalize_results_ep(root, dest, run_dir.name, source_id)
+    provenance = [{"run_id": run_dir.name, "kind": args.kind, "results": rel(dest, root)}]
+    latest_plan_ref = latest_manifest(root).get("plan")
+    if args.kind == "full" and latest_plan_ref:
+        latest_plan_path = root / latest_plan_ref
+        latest_plan = read_json(latest_plan_path) if latest_plan_path.exists() else {}
+        reuse = latest_plan.get("reuse_approved_sample")
+        if reuse:
+            sample_run_dir = root / reuse["sample_run"]
+            sample_normalized = sample_run_dir / "normalized.csv"
+            if not sample_normalized.exists():
+                raise LabelingError("missing_reused_labels", "Approved sample run is missing normalized labels.")
+            _, reused_rows = read_csv_rows(sample_normalized)
+            reused_ids = {row.get("row_id", "") for row in reused_rows}
+            new_ids = {row.get("row_id", "") for row in normalized}
+            duplicate_ids = sorted(reused_ids & new_ids)
+            if duplicate_ids:
+                raise LabelingError(
+                    "reused_rows_rerun",
+                    "The remaining Results artifact contains approved sample rows.",
+                    details={"duplicate_row_ids": duplicate_ids},
+                )
+            expected_remaining = int(reuse.get("remaining_rows", 0))
+            if len(new_ids) != expected_remaining:
+                raise LabelingError(
+                    "incomplete_remaining_results",
+                    f"Expected {expected_remaining} remaining result rows but found {len(new_ids)}.",
+                    details={"expected_rows": expected_remaining, "actual_rows": len(new_ids)},
+                )
+            for row in reused_rows:
+                row["rater_id"] = source_id
+                normalized.append(row)
+            provenance.insert(0, {"run_id": sample_run_dir.name, "kind": "approved_sample", "results": reuse["sample_results"]})
+            coverage["rows"] = len({row["row_id"] for row in normalized})
+            coverage["labels"] = len(normalized)
+            coverage["questions"] = sorted({row["question_name"] for row in normalized})
+            coverage["question_coverage"] = {
+                question: len({row["row_id"] for row in normalized if row["question_name"] == question})
+                for question in coverage["questions"]
+            }
+    write_csv_rows(run_dir / "normalized.csv", NORMALIZED_LABEL_FIELDS, normalized)
     manifest = {
         "id": run_dir.name,
         "kind": args.kind,
@@ -768,21 +1041,65 @@ def command_record_run(args: argparse.Namespace) -> dict[str, Any]:
         "source_results": rel(results, root),
         "sha256": sha256_file(results),
         "reference_only": args.reference_only,
+        "label_source": source_id,
+        **coverage,
+        "provenance": provenance,
     }
+    if args.kind == "sample":
+        manifest["sample_manifest"] = latest_manifest(root).get("sample_manifest")
     write_json(run_dir / "manifest.json", manifest)
     update_latest(root, {"run": rel(run_dir, root), f"{args.kind}_run": rel(run_dir, root)})
     append_event(root, {"command": "record run", "run": rel(run_dir, root)})
+    next_actions = [
+        {"cwd": ".", "argv": ["labeling", "preview", "latest", "--human"], "reason": "Review recorded labels."},
+        {
+            "cwd": ".",
+            "argv": ["labeling", "export", "--final-label-source", source_id],
+            "reason": "Export this label source.",
+        },
+    ]
+    all_rows = load_all_normalized_labels(root)
+    for other in label_source_catalog(root, all_rows):
+        if other["id"] == source_id:
+            continue
+        for question in sorted(set(other["questions"]) & set(coverage["questions"])):
+            if set(labels_for_source(all_rows, other["id"], question)) & set(
+                labels_for_source(all_rows, source_id, question)
+            ):
+                next_actions.insert(
+                    1,
+                    {
+                        "cwd": ".",
+                        "argv": [
+                            "labeling",
+                            "metrics",
+                            "classification",
+                            "--reference",
+                            other["id"],
+                            "--candidate",
+                            source_id,
+                            "--question",
+                            question,
+                        ],
+                        "reason": "Compare the recorded run with an overlapping label source.",
+                    },
+                )
+                break
     return {
         "ok": True,
         "command": "record run",
         "project_root": str(root),
         "created": [rel(run_dir, root), rel(run_dir / "manifest.json", root)],
-        "artifacts": {"run": rel(run_dir, root), "results": rel(dest, root)},
+        "artifacts": {
+            "run": rel(run_dir, root),
+            "results": rel(dest, root),
+            "normalized": rel(run_dir / "normalized.csv", root),
+        },
+        "run_id": run_dir.name,
+        "label_source": source_id,
+        **coverage,
         "warnings": [],
-        "next": [
-            {"command": "labeling preview latest --human", "reason": "Review sample labels before proceeding."},
-            {"command": "labeling export", "reason": "Export final labeled CSV when ready."},
-        ],
+        "next": next_actions,
     }
 
 
@@ -1163,6 +1480,11 @@ def command_rule_show(args: argparse.Namespace) -> dict[str, Any]:
 
 def load_all_normalized_labels(root: Path) -> list[dict[str, str]]:
     rows: list[dict[str, str]] = []
+    runs_base = labeling_dir(root) / "runs"
+    if runs_base.exists():
+        for path in sorted(runs_base.glob("run_*/normalized.csv")):
+            _, part = read_csv_rows(path)
+            rows.extend(part)
     base = labeling_dir(root) / "labels"
     if base.exists():
         for path in sorted(base.glob("import_*/normalized.csv")):
@@ -1197,6 +1519,33 @@ def load_all_normalized_labels(root: Path) -> list[dict[str, str]]:
                     }
                 )
     return rows
+
+
+def label_source_catalog(root: Path, rows: list[dict[str, str]] | None = None) -> list[dict[str, Any]]:
+    rows = rows if rows is not None else load_all_normalized_labels(root)
+    grouped: dict[str, list[dict[str, str]]] = defaultdict(list)
+    for row in rows:
+        if row.get("rater_id"):
+            grouped[row["rater_id"]].append(row)
+    catalog = []
+    for source_id, source_rows in sorted(grouped.items()):
+        questions = sorted({row.get("question_name", "") for row in source_rows if row.get("question_name")})
+        row_ids = {row.get("row_id", "") for row in source_rows if row.get("row_id")}
+        catalog.append(
+            {
+                "id": source_id,
+                "rows": len(row_ids),
+                "labels": len(source_rows),
+                "questions": questions,
+                "question_coverage": {
+                    question: len({row.get("row_id", "") for row in source_rows if row.get("question_name") == question})
+                    for question in questions
+                },
+                "run_ids": sorted({row.get("run_id", "") for row in source_rows if row.get("run_id")}),
+                "source_files": sorted({row.get("source_file", "") for row in source_rows if row.get("source_file")}),
+            }
+        )
+    return catalog
 
 
 def command_aggregate_create(args: argparse.Namespace) -> dict[str, Any]:
@@ -1285,19 +1634,37 @@ def command_metrics_classification(args: argparse.Namespace) -> dict[str, Any]:
     warnings: list[str] = []
 
     if not keys:
+        catalog = label_source_catalog(root, rows)
+        catalog_by_id = {item["id"]: item for item in catalog}
         ref_questions = sorted({row.get("question_name", "") for row in rows if row.get("rater_id") == args.reference and row.get("question_name")})
         cand_questions = sorted({row.get("question_name", "") for row in rows if row.get("rater_id") == args.candidate and row.get("question_name")})
-        msg = (
-            f"0 rows matched. "
-            f"Reference ({args.reference!r}) has question_name={ref_questions}, "
-            f"candidate ({args.candidate!r}) has question_name={cand_questions}."
-        )
         common = [q for q in ref_questions if q in cand_questions]
+        suggestion = None
         if common:
-            msg += f" Did you mean --question {common[0]!r}?"
-        elif ref_questions:
-            msg += f" Did you mean --question {ref_questions[0]!r}?"
-        warnings.append(msg)
+            suggestion = [
+                "labeling",
+                "metrics",
+                "classification",
+                "--reference",
+                args.reference,
+                "--candidate",
+                args.candidate,
+                "--question",
+                common[0],
+            ]
+        raise LabelingError(
+            "empty_metric_comparison",
+            "No labels overlap for the requested reference, candidate, and question; no metric artifact was created.",
+            hint="Run `labeling status` to inspect available label sources and coverage.",
+            details={
+                "reference": catalog_by_id.get(args.reference, {"id": args.reference, "rows": 0, "questions": []}),
+                "candidate": catalog_by_id.get(args.candidate, {"id": args.candidate, "rows": 0, "questions": []}),
+                "requested_question": args.question,
+                "common_questions": common,
+                "available_label_sources": catalog,
+                "suggested_command": {"cwd": ".", "argv": suggestion} if suggestion else None,
+            },
+        )
 
     cand_label_set = set(cand.values())
     ref_label_set = set(ref.values())
@@ -1374,7 +1741,21 @@ def command_export(args: argparse.Namespace) -> dict[str, Any]:
     labels = load_all_normalized_labels(root)
     final_source = args.final_label_source
     if final_source:
-        labels = [row for row in labels if row.get("rater_id") == final_source]
+        selected = [row for row in labels if row.get("rater_id") == final_source]
+        if not selected:
+            raise LabelingError(
+                "unknown_label_source",
+                f"No labels exist for source {final_source!r}.",
+                hint="Run `labeling status` to inspect available sources.",
+                details={"available_label_sources": label_source_catalog(root, labels)},
+            )
+        labels = selected
+    if not labels:
+        raise LabelingError(
+            "no_labels_to_export",
+            "No normalized labels are available to export.",
+            hint="Record a Results.ep run or import a label source first.",
+        )
     wide: dict[str, dict[str, Any]] = defaultdict(dict)
     for row in labels:
         rid = row.get("row_id", "")
@@ -1415,7 +1796,144 @@ def command_export(args: argparse.Namespace) -> dict[str, Any]:
 
 def command_status(args: argparse.Namespace) -> dict[str, Any]:
     root = project_root()
-    return {"ok": True, "command": "status", "project_root": str(root), "latest": latest_manifest(root), "warnings": []}
+    ensure_store(root)
+    from .workflow import phase_state
+
+    latest = latest_manifest(root)
+    labels = load_all_normalized_labels(root)
+    sources = label_source_catalog(root, labels)
+    datasets = []
+    for path in sorted((labeling_dir(root) / "datasets").glob("*.json")):
+        item = read_json(path)
+        item["id"] = path.stem
+        item["path"] = rel(path, root)
+        datasets.append(item)
+    runs = []
+    for path in sorted((labeling_dir(root) / "runs").glob("run_*/manifest.json")):
+        item = read_json(path)
+        item["path"] = rel(path.parent, root)
+        runs.append(item)
+    metrics = []
+    for path in sorted((labeling_dir(root) / "metrics").glob("*/summary.json")):
+        item = read_json(path)
+        item["id"] = path.parent.name
+        item["path"] = rel(path.parent, root)
+        metrics.append(item)
+    gold_ids = sorted(
+        {
+            read_json(path).get("name")
+            for path in (labeling_dir(root) / "gold").glob("gold_*/manifest.json")
+            if read_json(path).get("name")
+        }
+    )
+    aggregate_ids = sorted(
+        {
+            read_json(path).get("id")
+            for path in (labeling_dir(root) / "aggregations").glob("aggregation_*/manifest.json")
+            if read_json(path).get("id")
+        }
+    )
+    blockers = []
+    actions = []
+    if not (root / "labeling.yaml").exists():
+        blockers.append({"code": "missing_spec", "message": "No labeling.yaml exists."})
+    elif not latest.get("jobs"):
+        actions.append({"cwd": ".", "argv": ["labeling", "generate"], "reason": "Build the full Jobs.ep artifact."})
+    if latest.get("jobs") and not latest.get("sample"):
+        actions.append({"cwd": ".", "argv": ["labeling", "sample", "--n", "20"], "reason": "Build a low-cost sample job."})
+    if latest.get("sample_jobs") and not latest.get("sample_run"):
+        actions.append({"cwd": ".", "argv": ["labeling", "plan", "sample", "--latest"], "reason": "Review the sample execution plan."})
+    if latest.get("sample_run") and not latest.get("sample_approval"):
+        actions.append({"cwd": ".", "argv": ["labeling", "approve", "sample"], "reason": "Approve reviewed sample labels for reuse."})
+    if latest.get("sample_approval") and not latest.get("full_run"):
+        actions.append(
+            {
+                "cwd": ".",
+                "argv": ["labeling", "plan", "full", "--reuse-approved-sample"],
+                "reason": "Build a full plan excluding approved sample rows.",
+            }
+        )
+    common_metrics = []
+    for reference in sources:
+        for candidate in sources:
+            if reference["id"] >= candidate["id"]:
+                continue
+            for question in sorted(set(reference["questions"]) & set(candidate["questions"])):
+                ref_ids = labels_for_source(labels, reference["id"], question)
+                cand_ids = labels_for_source(labels, candidate["id"], question)
+                overlap = len(set(ref_ids) & set(cand_ids))
+                if overlap:
+                    common_metrics.append(
+                        {
+                            "reference": reference["id"],
+                            "candidate": candidate["id"],
+                            "question": question,
+                            "overlap_rows": overlap,
+                            "argv": [
+                                "labeling",
+                                "metrics",
+                                "classification",
+                                "--reference",
+                                reference["id"],
+                                "--candidate",
+                                candidate["id"],
+                                "--question",
+                                question,
+                            ],
+                        }
+                    )
+    if common_metrics and not metrics:
+        actions.append({"cwd": ".", "argv": common_metrics[0]["argv"], "reason": "Evaluate overlapping label sources."})
+    if len(sources) >= 2 and not common_metrics:
+        blockers.append(
+            {
+                "code": "no_metric_overlap",
+                "message": "Available label sources have no overlapping row/question coverage.",
+                "source_ids": [source["id"] for source in sources],
+            }
+        )
+    run_sources = [source for source in sources if source["run_ids"]]
+    if run_sources:
+        actions.append(
+            {
+                "cwd": ".",
+                "argv": ["labeling", "export", "--final-label-source", run_sources[-1]["id"]],
+                "reason": "Export a recorded run label source.",
+            }
+        )
+    if sources:
+        actions.append({"cwd": ".", "argv": ["labeling", "report", "context"], "reason": "Build bounded inputs for the report agent."})
+    command_name = getattr(args, "command", "status")
+    return {
+        "ok": True,
+        "command": command_name,
+        "project_root": str(root),
+        "state": phase_state(root),
+        "readiness": {
+            "sample_execution": bool(latest.get("sample_jobs")),
+            "sample_reuse": bool(latest.get("sample_approval")),
+            "full_execution": bool(latest.get("jobs")),
+            "metrics": bool(common_metrics),
+            "export": bool(sources),
+            "report_context": bool(sources),
+        },
+        "approvals": {
+            "sample": latest.get("sample_approval"),
+            "full_execution_requires_user_approval": True,
+            "full_run_recorded": bool(latest.get("full_run")),
+        },
+        "latest": latest,
+        "datasets": datasets,
+        "runs": runs,
+        "label_sources": sources,
+        "gold_sources": gold_ids,
+        "aggregate_sources": aggregate_ids,
+        "metric_comparisons": common_metrics,
+        "metrics": metrics,
+        "blockers": blockers,
+        "next": actions,
+        "warnings": [],
+    }
 
 
 def command_report(args: argparse.Namespace) -> dict[str, Any]:
@@ -1423,21 +1941,102 @@ def command_report(args: argparse.Namespace) -> dict[str, Any]:
 
     root = project_root()
     ensure_store(root)
+    action = args.report_command
+    data = gather_report_data(root)
+    if action == "context":
+        ts = now_id()
+        output = Path(args.output) if args.output else labeling_dir(root) / "report_contexts" / f"context_{ts}.json"
+        if not output.is_absolute():
+            output = root / output
+        context = {
+            "schema_version": "1.0",
+            "generated_at": data["generated_at"],
+            "task": data["task"],
+            "dataset": data["spec"].get("dataset", {}),
+            "questions": data["spec"].get("questions", []),
+            "models": data["models_cfg"],
+            "label_sources": label_source_catalog(root, data["labels"]),
+            "distributions": {
+                question: {source: dict(counts) for source, counts in source_counts.items()}
+                for question, source_counts in data["distributions"].items()
+            },
+            "metrics": data["metrics_list"],
+            "runs": data["runs"],
+            "latest": data["latest"],
+            "limitations": [
+                "This context is analytical input, not a final reader-facing report.",
+                "The report agent owns prose, branding, audience framing, and final canonical paths.",
+            ],
+        }
+        write_json(output, context)
+        append_event(root, {"command": "report context", "output": rel(output, root)})
+        return {
+            "ok": True,
+            "command": "report context",
+            "project_root": str(root),
+            "created": [rel(output, root)],
+            "artifacts": {"context": rel(output, root)},
+            "context": context,
+            "warnings": [],
+            "next": [
+                {
+                    "cwd": ".",
+                    "argv": ["labeling", "report", "template"],
+                    "reason": "Create a noncanonical report-agent template.",
+                }
+            ],
+        }
+    if action == "template":
+        output = Path(args.output) if args.output else root / "writeup" / "labeling_report_template.md"
+        if not output.is_absolute():
+            output = root / output
+        latest_context = sorted((labeling_dir(root) / "report_contexts").glob("context_*.json"))
+        context_ref = rel(latest_context[-1], root) if latest_context else "<run `labeling report context`>"
+        content = "\n".join(
+            [
+                "# Labeling evidence handoff",
+                "",
+                f"Context: `{context_ref}`",
+                "",
+                "## Study and rubric",
+                "",
+                "## Dataset and run provenance",
+                "",
+                "## Label distributions and quality evidence",
+                "",
+                "## Gold comparison and disagreements",
+                "",
+                "## Limitations",
+                "",
+                "> This is a report-agent input template, not the final reader-facing report.",
+                "",
+            ]
+        )
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(content, encoding="utf-8")
+        append_event(root, {"command": "report template", "output": rel(output, root)})
+        return {
+            "ok": True,
+            "command": "report template",
+            "project_root": str(root),
+            "created": [rel(output, root)],
+            "artifacts": {"template": rel(output, root)},
+            "warnings": [],
+        }
     fmt = args.format
-    default_name = "report.html" if fmt == "html" else "report.md"
+    default_name = "labeling_package_report.html" if fmt == "html" else "labeling_package_report.md"
     output = Path(args.output) if args.output else root / "writeup" / default_name
     if not output.is_absolute():
         output = root / output
     output.parent.mkdir(parents=True, exist_ok=True)
 
-    data = gather_report_data(root)
     content = render_html_report(data) if fmt == "html" else render_markdown_report(data)
     output.write_text(content, encoding="utf-8")
 
     append_event(root, {"command": "report", "output": rel(output, root), "format": fmt})
     return {
         "ok": True,
-        "command": "report",
+        "command": "report package",
         "project_root": str(root),
         "created": [rel(output, root)],
         "artifacts": {"report": rel(output, root)},
@@ -1528,13 +2127,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("kind", choices=["sample", "full", "incremental"])
     p.add_argument("--sample")
     p.add_argument("--latest", action="store_true")
+    p.add_argument("--reuse-approved-sample", action="store_true")
     p.set_defaults(func=command_plan)
+
+    p = sub.add_parser("approve")
+    approve_sub = p.add_subparsers(dest="approve_command", required=True)
+    ap = approve_sub.add_parser("sample", help="Approve a reviewed sample run for reuse in the full run.")
+    ap.add_argument("--run", default="latest")
+    ap.set_defaults(func=command_approve_sample)
 
     p = sub.add_parser("record")
     rec_sub = p.add_subparsers(dest="record_command", required=True)
     rp = rec_sub.add_parser("run")
     rp.add_argument("--kind", required=True, choices=["sample", "full", "incremental"])
     rp.add_argument("--results", required=True)
+    rp.add_argument("--label-source", help="Stable label-source ID (defaults to sample_run or full_run).")
     rp.add_argument("--reference-only", action="store_true")
     rp.set_defaults(func=command_record_run)
 
@@ -1618,10 +2225,21 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("status")
     p.set_defaults(func=command_status)
 
+    p = sub.add_parser("next", help="Return resumable project state and exact next actions.")
+    p.set_defaults(func=command_status)
+
     p = sub.add_parser("report")
-    p.add_argument("--format", default="html", choices=["html", "markdown"])
-    p.add_argument("--output", help="Output path (default: writeup/report.html or writeup/report.md)")
-    p.set_defaults(func=command_report)
+    report_sub = p.add_subparsers(dest="report_command", required=True)
+    rp = report_sub.add_parser("context", help="Write bounded JSON inputs for an external report agent.")
+    rp.add_argument("--output")
+    rp.set_defaults(func=command_report)
+    rp = report_sub.add_parser("template", help="Write a noncanonical Markdown handoff template.")
+    rp.add_argument("--output")
+    rp.set_defaults(func=command_report)
+    rp = report_sub.add_parser("package", help="Optionally render a standalone package-owned analytical report.")
+    rp.add_argument("--format", default="html", choices=["html", "markdown"])
+    rp.add_argument("--output", help="Output path (default: writeup/labeling_package_report.{html,md})")
+    rp.set_defaults(func=command_report)
 
     p = sub.add_parser("docs", help="Read built-in documentation.")
     docs_sub = p.add_subparsers(dest="docs_command", required=True)

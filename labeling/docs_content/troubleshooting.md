@@ -213,7 +213,9 @@ Warnings appear in the `"warnings"` array but do not cause `"ok": false`. They i
 
 - **Likely label columns detected** — columns like `label`, `gold`, `target` were found in the dataset. These are excluded from generated prompts by default.
 - **No id column was provided** — results may be harder to trace back to source rows.
-- **0 rows matched** in metrics — usually means `--question` was not specified or the question names differ between raters.
+- **`empty_metric_comparison`** — no row/question keys overlap. The command exits
+  nonzero, creates no metric artifact, and reports available sources, questions,
+  coverage, and a corrected command when one is unambiguous.
 
 ---
 
@@ -222,7 +224,7 @@ Warnings appear in the `"warnings"` array but do not cause `"ok": false`. They i
 The most common cause is a question name mismatch between the reference and candidate raters. The warning message will list the question names each rater has. Example:
 
 ```
-"0 rows matched. Reference ('gold') has question_name=['true_topic'], candidate ('model_v1') has question_name=['topic']. Did you mean --question true_topic?"
+"No labels overlap for the requested reference, candidate, and question; no metric artifact was created."
 ```
 
 **Fix:** Re-import with a consistent question name, or pass `--question <name>` that both raters share.

@@ -15,7 +15,7 @@ Given a CSV, `labeling` helps you:
 5. Import labels from models, humans, or keyword rules
 6. Compute inter-rater reliability and classification metrics
 7. Aggregate multiple label sources into a final label
-8. Export a labeled CSV and quality report
+8. Export a labeled CSV and bounded quality context for the report agent
 
 ---
 
@@ -44,9 +44,9 @@ Do not use `labeling` for:
 **Phases** — the project moves through phases based on what artifacts exist on disk:
 - `init` → `spec` → `generated` → `ran` → `done`
 
-Run `labeling status` or `labeling status` to see the current phase.
+Run `labeling next` to see current readiness, source coverage, blockers, and exact next actions.
 
-**Raters** — any source of labels: a model run, human annotations, a keyword rule, or an aggregate. All raters produce labels in the same normalized long format.
+**Label sources** — any source of labels: a recorded model run, human annotations, a keyword rule, or an aggregate. `record run` normalizes `Results.ep` automatically, and all sources use the same long format.
 
 **Questions** — define what to label. Supported types: `yes_no`, `multiple_choice`, `list`, `free_text`, `number`.
 

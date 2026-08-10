@@ -553,7 +553,8 @@ expected outputs, and preflight warnings:
     }
   ],
   "record_after": {
-    "command": "labeling record run --kind full --results data/results.ep"
+    "cwd": ".",
+    "argv": ["labeling", "record", "run", "--kind", "full", "--results", "data/results.ep"]
   }
 }
 ```
@@ -612,6 +613,8 @@ Record behavior:
 - Validate that expected output files exist.
 - Snapshot file hashes and metadata.
 - Copy or reference results in a new `.labeling/runs/run_TIMESTAMP_KIND/`.
+- Load `Results.ep` and write canonical `normalized.csv` beside the run manifest.
+- Return a stable `label_source`, row count, question list, and per-question coverage.
 - Record the execution plan ID when available.
 - Update mutable status pointers.
 
@@ -622,11 +625,13 @@ perform the model execution itself.
 Example approval record:
 
 ```bash
-labeling approve full-run --message "User approved full dataset run after reviewing sample."
+labeling approve sample
+labeling plan full --reuse-approved-sample
 ```
 
-Approval records should be appended to `.labeling/approvals/` and referenced by
-later full-run plans.
+Approval records are appended to `.labeling/approvals/` and bind the sample run
+to the spec/model hash. Reuse plans reject stale approvals, build Jobs only for
+remaining row IDs, and merge both Results sources with explicit provenance.
 
 ### Preview
 
@@ -797,7 +802,7 @@ long format regardless of the original CSV shape.
 ```bash
 labeling labels import alice data/review/alice_labels.csv
 labeling labels import bob data/review/bob_labels.csv
-labeling labels import gpt_4_1 .labeling/runs/run_20260420T160000Z_sample/results.ep
+# `record run` already exposed this Results.ep as a first-class source.
 labeling labels validate
 ```
 
@@ -1158,17 +1163,18 @@ Suggested outputs:
 - canonicalization summary if available
 - schema version summary if labels are versioned
 
-### Report
+### Report handoff
 
-Generate or refresh report artifacts.
+Generate bounded analytical inputs for the external report agent. Labeling does
+not own final prose, branding, or the canonical report path.
 
 ```bash
-labeling report
-labeling report --format markdown
-labeling report --format html
+labeling report context
+labeling report template
+labeling report package --format html
 ```
 
-Report sections:
+Context sections:
 
 - dataset summary
 - labeling task
@@ -1179,6 +1185,9 @@ Report sections:
 - review and disagreement summary
 - limitations
 - files generated
+
+The optional package report defaults to
+`writeup/labeling_package_report.html`, never `writeup/report.html`.
 
 ### Log
 
@@ -1195,7 +1204,7 @@ labeling log --since 2026-04-20
 Show the current project state.
 
 ```bash
-labeling status
+labeling next
 labeling status --human
 ```
 
@@ -1265,7 +1274,7 @@ The agent runs the generated full-run command, then records and exports:
 ```bash
 labeling record run --kind full --results data/results.ep
 labeling export
-labeling report
+labeling report context
 ```
 
 ## Scenario 2: Screening Plus Extraction
@@ -1463,7 +1472,7 @@ labeling approve full-run --message "Human rater agreement is acceptable."
 labeling plan full
 labeling record run --kind full --results data/results.ep
 labeling export --include-adjudicated-labels --include-aggregates
-labeling report
+labeling report context
 ```
 
 ## Scenario 7: Gold-Standard Assessment
@@ -1495,7 +1504,7 @@ Register the model output as a candidate source and assess it:
 
 ```bash
 labeling rater add model_candidate_v1 --kind model
-labeling labels import model_candidate_v1 .labeling/runs/run_20260420T171000Z_sample/results.ep
+# Use the label_source returned by `labeling record run` directly.
 labeling metrics classification --reference gold --candidate model_candidate_v1 --question privacy_risk
 labeling metrics assess-rater model_candidate_v1 --against gold --questions privacy_risk
 ```

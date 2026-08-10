@@ -187,13 +187,14 @@ Canonical sequence:
 6. `labeling sample` — select a low-cost sample.
 7. `labeling plan sample --latest` — get the exact command and run plan for the latest sample.
 8. Run the returned `ep run ...` command outside Labeling when approved.
-9. `labeling record run --kind sample --results data/results.sample.ep` — register the EDSL results in the audit store.
+9. `labeling record run --kind sample --results data/results.sample.ep` — register and normalize the EDSL results as a first-class label source.
 10. `labeling preview` — review sample quality with the user.
-11. Revise spec if needed, then run the full job.
-12. Optional: `labeling gold`, `labeling rule`, `labeling metrics`, and `labeling aggregate`.
-13. `labeling export` and `labeling report` — create final deliverables.
+11. Approve accepted sample labels with `labeling approve sample`; revise the spec instead when needed.
+12. `labeling plan full --reuse-approved-sample` — build Jobs only for rows not already approved.
+13. Optional: `labeling gold`, `labeling rule`, `labeling metrics`, and `labeling aggregate`.
+14. `labeling export` and `labeling report context` — create final data and a bounded handoff for the report agent.
 
-Run `labeling status` at any point to recover current phase and next actions.
+Run `labeling next` at any point to recover source coverage, readiness, blockers, and exact next actions.
 
 ## Worked examples
 <!-- id: labeling/examples -->
@@ -226,6 +227,10 @@ After running the plan command from the generated output, record the EDSL result
 labeling record run --kind sample --results data/results.sample.ep
 labeling preview latest --human
 ```
+
+`record run` loads `Results.ep` directly and returns a stable source ID such as
+`sample_run` or `full_run`. Metrics and exports accept that ID immediately; no
+`ep results export` and re-import round trip is needed.
 
 ### Comparing model labels to gold data
 <!-- id: labeling/example-gold-metrics -->
@@ -268,6 +273,7 @@ For full options, run `labeling <subcommand> --help`.
 | `labeling sample` | Create reproducible sample sets. |
 | `labeling plan` | Show run plan and commands for generated jobs. |
 | `labeling record run` | Record executed run metadata. |
+| `labeling approve sample` | Approve reviewed sample labels for provenance-safe reuse. |
 | `labeling labels import` | Import model or human label results. |
 | `labeling preview` | Inspect labeled rows before scaling or exporting. |
 | `labeling gold ...` | Manage gold-standard labels. |
@@ -275,8 +281,10 @@ For full options, run `labeling <subcommand> --help`.
 | `labeling aggregate create` | Combine multiple label sources. |
 | `labeling metrics classification` | Compute classification metrics. |
 | `labeling export` | Export final labeled datasets. |
-| `labeling status` | Show project phase and next steps. |
-| `labeling report` | Generate a labeling report. |
+| `labeling status` / `labeling next` | Show source coverage, readiness, blockers, and exact next actions. |
+| `labeling report context` | Produce bounded JSON evidence for an external report agent. |
+| `labeling report template` | Produce a noncanonical Markdown handoff template. |
+| `labeling report package` | Optionally render a package-owned analytical report. |
 | `labeling docs` | Read built-in guidance. |
 
 ## Common pitfalls

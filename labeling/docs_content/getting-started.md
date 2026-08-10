@@ -148,6 +148,7 @@ Then record the results:
 ```bash
 labeling record run --kind sample --results data/results.sample.ep
 labeling preview latest --human
+labeling approve sample
 ```
 
 Review the preview. If the labels look wrong, edit `labeling.yaml` and run `labeling validate && labeling generate` again, then draw a new sample and repeat.
@@ -159,7 +160,7 @@ Review the preview. If the labels look wrong, edit `labeling.yaml` and run `labe
 After the user approves the sample labels:
 
 ```bash
-labeling plan full
+labeling plan full --reuse-approved-sample
 ```
 
 This returns `requires_user_approval: true`. **Do not proceed without explicit user consent** — running the full dataset incurs model API costs.
@@ -177,29 +178,31 @@ labeling record run --kind full --results data/results.ep
 
 ---
 
-## Step 8: Import Labels and Export
+## Step 8: Use the Recorded Label Source and Export
 
 ```bash
 labeling preview latest --human
-labeling export --final-label-source model_v1
-```
-
-Or export directly from the run:
-```bash
-labeling export
+labeling export --final-label-source full_run
 ```
 
 The export writes `data/cooked/labeled_results.csv` with columns like `label_<question_name>`.
 
 ---
 
-## Step 9: Report
+`record run` returns the stable source ID and question/row coverage. Recorded
+EDSL answers do not need to be exported and re-imported.
+
+## Step 9: Report Handoff
 
 ```bash
-labeling report
+labeling report context
+labeling report template
 ```
 
-Generates `writeup/report.html` (or `report.md` with `--format markdown`) summarizing the dataset, labeling task, label distributions, and quality metrics.
+These produce bounded evidence and a noncanonical Markdown scaffold. The calling
+report agent owns the final prose, branding, and canonical report paths. Use
+`labeling report package` only when a standalone package analytical report is
+explicitly wanted.
 
 ---
 
@@ -208,16 +211,17 @@ Generates `writeup/report.html` (or `report.md` with `--format markdown`) summar
 | Goal | Command |
 |------|---------|
 | Start a new project | `labeling init <dir> --csv data.csv` |
-| Check current state | `labeling status` |
+| Check current state | `labeling next` |
 | Validate spec | `labeling validate` |
 | Generate EDSL code | `labeling generate` |
 | Create a sample | `labeling sample --n 20` |
 | Plan a sample run | `labeling plan sample --latest` |
 | Record run results | `labeling record run --kind sample --results data/results.sample.ep` |
 | Preview results | `labeling preview latest --human` |
+| Approve sample reuse | `labeling approve sample` |
 | Import labels | `labeling labels import <rater_id> <file.csv>` |
 | Export labeled CSV | `labeling export` |
-| Generate report | `labeling report` |
+| Create report context | `labeling report context` |
 
 ---
 

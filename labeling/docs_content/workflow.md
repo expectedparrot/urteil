@@ -16,7 +16,7 @@ init → spec → generated → ran → done
 | `spec` | `labeling.yaml` exists, no generated code | Edit spec, run `validate` + `generate` |
 | `generated` | Generated code exists, no recorded runs | Sample, plan, run externally, record |
 | `ran` | A run is recorded, no exports | Import labels or export |
-| `done` | Export exists | Run `labeling report` |
+| `done` | Export exists | Run `labeling report context` |
 
 Check the current phase:
 ```bash
@@ -91,6 +91,7 @@ Run the command externally, then record:
 ```bash
 labeling record run --kind sample --results data/results.sample.ep
 labeling preview latest --human
+labeling approve sample
 ```
 
 ### Iterating on the spec
@@ -180,7 +181,7 @@ labeling aggregate create \
 
 After user approval:
 ```bash
-labeling plan full          # requires_user_approval: true — confirm with user first
+labeling plan full --reuse-approved-sample  # requires_user_approval: true
 # run externally
 labeling record run --kind full --results data/results.ep
 ```
@@ -191,12 +192,12 @@ labeling record run --kind full --results data/results.ep
 
 **Condition:** An export artifact exists in `.labeling/exports/`.
 
-**Goal:** Generate a report and deliver the labeled dataset.
+**Goal:** Deliver labeled data and bounded evidence to the external report agent.
 
 ```bash
-labeling export --final-label-source model_v1
-labeling report
-labeling report --format markdown
+labeling export --final-label-source full_run
+labeling report context
+labeling report template
 ```
 
 The export creates `data/cooked/labeled_results.csv` with columns:

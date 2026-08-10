@@ -21,11 +21,11 @@ CHECKLISTS: dict[str, list[str]] = {
     ],
     "ran": [
         "Preview results: `labeling preview latest --human`",
-        "Import labels: `labeling labels import <rater_id> <labels.csv>`",
-        "Or export directly: `labeling export`",
+        "Use the label_source returned by `record run` directly for metrics and export.",
+        "Approve reviewed sample labels: `labeling approve sample`",
     ],
     "done": [
-        "Generate a report: `labeling report`",
+        "Create report-agent inputs: `labeling report context`",
         "Review exported files in `data/cooked/`.",
     ],
 }
@@ -44,11 +44,10 @@ _NEXT_STEPS: dict[str, list[dict]] = {
     ],
     "ran": [
         {"label": "Preview results", "command": "labeling preview latest"},
-        {"label": "Import labels", "command": "labeling labels import <rater_id> <labels.csv>"},
         {"label": "Export final CSV", "command": "labeling export"},
     ],
     "done": [
-        {"label": "Generate report", "command": "labeling report"},
+        {"label": "Create report context", "command": "labeling report context"},
     ],
 }
 

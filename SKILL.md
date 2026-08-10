@@ -398,6 +398,11 @@ all: data export PLOTS TABLES report
 
 ### Report structure
 
+Before writing the final report, run `labeling report context` and optionally
+`labeling report template`. These are bounded analytical inputs. The calling
+report agent—not Labeling—owns `writeup/report.md`, branding, and final audience
+framing.
+
 The report in `writeup/report.md` should follow the standard format:
 
 ```markdown

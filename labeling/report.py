@@ -419,7 +419,10 @@ def _section_labels_table(d: dict[str, Any]) -> str:
         cls = ' class="disagree"' if disagree else ""
         orig = original_rows.get(rid, {})
         title_cell = f"<td>{_h(orig.get(title_col, ''))}</td>" if title_col and original_rows else ""
-        cells = "".join(f"<td>{_badge(label_matrix[rid][k]) if k in label_matrix[rid] else '<span style=\"color:#ccc\">—</span>'}</td>" for k in col_keys)
+        missing = '<span style="color:#ccc">—</span>'
+        cells = "".join(
+            f"<td>{_badge(label_matrix[rid][key]) if key in label_matrix[rid] else missing}</td>" for key in col_keys
+        )
         data_rows.append(f"<tr{cls}><td>{_h(rid)}</td>{title_cell}{cells}</tr>")
 
     note = f'<p style="font-size:0.8rem;color:#888;margin-top:0.8rem">Showing first {MAX_TABLE_ROWS} of {len(label_matrix)} rows. Rows highlighted in amber have rater disagreement.</p>' if truncated else (
@@ -539,10 +542,8 @@ def _section_model_comparison(d: dict[str, Any]) -> str:
             cls = ' class="disagree"' if disagree else ""
             orig = original_rows.get(rid, {})
             title_td = f"<td>{_h(orig.get(title_col, ''))}</td>" if title_col and original_rows else ""
-            cells = "".join(
-                f"<td>{_badge(vals[r]) if vals[r] else '<span style=\"color:#ccc\">—</span>'}</td>"
-                for r in raters
-            )
+            missing = '<span style="color:#ccc">—</span>'
+            cells = "".join(f"<td>{_badge(vals[rater]) if vals[rater] else missing}</td>" for rater in raters)
             data_rows.append(f"<tr{cls}><td>{_h(rid)}</td>{title_td}{cells}</tr>")
 
         disagree_note = ""

@@ -96,18 +96,22 @@ quality:
   generated/
     gen_20260421T153300Z/
       manifest.json
-      edsl_jobs/job_a/jobs.ep
-      edsl_jobs/job_a/sample_jobs.ep
-      analysis/export_labeled_csv.py
+      jobs.ep
   samples/
     sample_20260421T153500Z_random_n20.csv
     sample_20260421T153500Z_random_n20.json
+    sample_20260421T153500Z_random_n20_jobs.ep
   plans/
     plan_20260421T153600Z_sample.json
   runs/
     run_20260421T160000Z_sample/
       manifest.json
       results.ep                      # copy of the Results.ep file (or reference)
+      normalized.csv                  # first-class label source from Results.ep
+  approvals/
+    approval_20260421T161000Z_sample.json
+  report_contexts/
+    context_20260421T180000Z.json     # bounded report-agent evidence
   labels/
     import_20260421T163000Z_model_v1/
       manifest.json
@@ -189,7 +193,8 @@ article_001,model_v1,topic,Sports,Sports,,,,.labeling/runs/run_.../results.ep
 }
 ```
 
-Use `labeling status` to see `latest.json`. Pass `latest` as a target argument to reference it implicitly:
+Use `labeling next` to see indexed artifacts, label-source coverage, readiness,
+blockers, and exact actions. Pass `latest` as a target argument where supported:
 ```bash
 labeling preview latest
 labeling gold validate latest

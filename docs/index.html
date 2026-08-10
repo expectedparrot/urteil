@@ -94,7 +94,8 @@ labeling plan sample --latest</code></pre>
     <p>Only run that command after reviewing the model, question wording, scenario count, output path, and cost risk. Then bring the result back into the audit store:</p>
     <pre><code>labeling record run --kind sample \
   --results data/results.sample.ep
-labeling preview latest --human</code></pre>
+labeling preview latest --human
+labeling approve sample</code></pre>
     <div class="grid">
       <div class="card"><h3>Revise when</h3><p>Options overlap, rationales reveal inconsistent interpretations, leakage is visible, or important edge cases are missing.</p></div>
       <div class="card"><h3>Scale when</h3><p>The rubric behaves consistently, ambiguous rows are handled intentionally, and the user approves the full-run plan.</p></div>
@@ -103,14 +104,14 @@ labeling preview latest --human</code></pre>
 
   <section id="full">
     <h2>4. Run the full dataset</h2>
-    <pre><code>labeling plan full</code></pre>
+    <pre><code>labeling plan full --reuse-approved-sample</code></pre>
     <p>The returned plan has <code>requires_user_approval: true</code>. After explicit approval, run its exact command:</p>
     <pre><code>ep run edsl_jobs/job_a/jobs.ep \
   --output data/results.ep
 
 labeling record run --kind full --results data/results.ep
 labeling preview latest --human</code></pre>
-    <p>Labeling accepts portable <code>Results.ep</code> artifacts for recorded EDSL runs. The separation makes paid execution explicit and lets the same job and result be inspected independently.</p>
+    <p>Labeling accepts portable <code>Results.ep</code> artifacts and immediately normalizes each recorded run as a source such as <code>full_run</code>. Metrics and export consume that source directly. With approved-sample reuse, the full source records both accepted-sample and remaining-run provenance.</p>
   </section>
 
   <section id="quality">
@@ -127,13 +128,14 @@ labeling aggregate create --method majority-vote \
 
 labeling export --final-label-source model_v1 \
   --output data/cooked/labeled_comments.csv
-labeling report --format html</code></pre>
+labeling report context
+labeling report template</code></pre>
     <p>If no gold labels exist, report disagreement and review representative errors instead of presenting agreement as accuracy. Preserve raw source columns and stable row IDs in the final export.</p>
   </section>
 
   <section id="recover">
     <h2>6. Recover and continue</h2>
-    <pre><code>labeling status
+    <pre><code>labeling next
 labeling docs list
 labeling docs search "gold labels"
 labeling docs show troubleshooting</code></pre>
