@@ -602,20 +602,20 @@ labeling.
 Record outputs produced by agent-run code.
 
 ```bash
-labeling record run --kind sample --results data/results.sample.ep
-labeling record run --kind full --results data/results.ep
+labeling record run --kind sample --results <sample-results.ep> --plan <sample-plan.json>
+labeling record run --kind full --results <full-results.ep> --plan <full-plan.json>
 labeling record preview --run run_20260420T160000Z_sample --path data/cooked/sample_preview.csv
 ```
 
 Record behavior:
 
-- Validate current spec.
+- With `--plan`, validate results against the originating job and rubric snapshot, including exact scenario contents, models, agents, and required question coverage.
 - Validate that expected output files exist.
 - Snapshot file hashes and metadata.
 - Copy or reference results in a new `.labeling/runs/run_TIMESTAMP_KIND/`.
 - Load `Results.ep` and write canonical `normalized.csv` beside the run manifest.
-- Return a stable `label_source`, row count, question list, and per-question coverage.
-- Record the execution plan ID when available.
+- Return `label_sources` for each model/agent/iteration, plus row count, question list, and coverage. A single-rater run also returns `label_source`.
+- Bind an explicit `--plan` and its hash; never infer provenance from the latest plan. Unplanned runs remain usable for analysis but cannot be approved for reuse.
 - Update mutable status pointers.
 
 Full-run plans should require explicit user approval before the agent runs the
@@ -630,8 +630,10 @@ labeling plan full --reuse-approved-sample
 ```
 
 Approval records are appended to `.labeling/approvals/` and bind the sample run
-to the spec/model hash. Reuse plans reject stale approvals, build Jobs only for
-remaining row IDs, and merge both Results sources with explicit provenance.
+to the spec/model and dataset hashes. Reuse plans reject stale approvals, build
+Jobs only for remaining row IDs, and merge corresponding rater sources with
+explicit provenance. Each plan preserves its archived job and a unique results
+path. Use the exact `commands[0].argv` and `record_after.argv` returned by that plan.
 
 ### Preview
 
@@ -1258,7 +1260,7 @@ labeling plan sample --latest
 The agent runs the generated sample command, then records the produced results:
 
 ```bash
-labeling record run --kind sample --results data/results.sample.ep
+labeling record run --kind sample --results <sample-results.ep> --plan <sample-plan.json>
 labeling preview latest --human
 ```
 
@@ -1272,7 +1274,7 @@ labeling plan full
 The agent runs the generated full-run command, then records and exports:
 
 ```bash
-labeling record run --kind full --results data/results.ep
+labeling record run --kind full --results <full-results.ep> --plan <full-plan.json>
 labeling export
 labeling report context
 ```
@@ -1306,7 +1308,7 @@ labeling validate
 labeling generate
 labeling sample --strategy keyword --terms "AI,ChatGPT,Copilot,LLM" --n 30
 labeling plan sample --latest
-labeling record run --kind sample --results data/results.sample.ep
+labeling record run --kind sample --results <sample-results.ep> --plan <sample-plan.json>
 labeling preview latest --human
 labeling review create --from latest
 ```
@@ -1346,7 +1348,7 @@ Workflow:
 labeling inspect
 labeling sample --strategy stratified --by product_area --n 50
 labeling plan sample --latest
-labeling record run --kind sample --results data/results.sample.ep
+labeling record run --kind sample --results <sample-results.ep> --plan <sample-plan.json>
 labeling preview latest --human
 ```
 
@@ -1358,7 +1360,7 @@ labeling validate
 labeling generate
 labeling sample --strategy random --n 50
 labeling plan sample --latest
-labeling record run --kind sample --results data/results.sample.ep
+labeling record run --kind sample --results <sample-results.ep> --plan <sample-plan.json>
 ```
 
 The first sample remains in `.labeling/samples/`; the revised sample and spec
@@ -1371,7 +1373,7 @@ Goal: label the full dataset, but require human review for uncertain rows.
 ```bash
 labeling approve full-run --message "User approved full run after reviewing sample."
 labeling plan full
-labeling record run --kind full --results data/results.ep
+labeling record run --kind full --results <full-results.ep> --plan <full-plan.json>
 labeling review create --from latest --where "confidence < 0.7"
 ```
 
@@ -1409,7 +1411,7 @@ labeling validate
 labeling generate
 labeling sample --n 20
 labeling plan sample --latest
-labeling record run --kind sample --results data/results.sample.ep
+labeling record run --kind sample --results <sample-results.ep> --plan <sample-plan.json>
 labeling preview latest --human
 ```
 
@@ -1418,7 +1420,7 @@ After approval:
 ```bash
 labeling approve full-run --message "User approved revised spec."
 labeling plan full
-labeling record run --kind full --results data/results.ep
+labeling record run --kind full --results <full-results.ep> --plan <full-plan.json>
 labeling export --versioned-labels
 ```
 
@@ -1470,7 +1472,7 @@ If agreement is acceptable, the user can approve a full run:
 ```bash
 labeling approve full-run --message "Human rater agreement is acceptable."
 labeling plan full
-labeling record run --kind full --results data/results.ep
+labeling record run --kind full --results <full-results.ep> --plan <full-plan.json>
 labeling export --include-adjudicated-labels --include-aggregates
 labeling report context
 ```

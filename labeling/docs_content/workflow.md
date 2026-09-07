@@ -59,9 +59,9 @@ labeling generate           # create edsl_jobs/job_a/jobs.ep
 ```
 
 `validate` checks:
-- Dataset path exists, `id_column` is present
+- Dataset path exists, `id_column` is present and contains unique, nonblank IDs
 - All `columns_used` exist in the CSV
-- All question `fields` exist in the CSV
+- All question `fields` exist in the CSV and survive `columns_used` filtering
 - Question names are unique
 - Question types are supported (`yes_no`, `multiple_choice`, `list`, `free_text`, `number`)
 
@@ -82,31 +82,31 @@ labeling sample --n 20                    # random sample of 20 rows
 labeling plan sample --latest             # get the shell command to run
 ```
 
-The plan output includes exact commands:
-```json
-{"commands": [{"cwd": ".", "argv": ["ep", "run", "edsl_jobs/job_a/sample_jobs.ep", "--output", "data/results.sample.ep"]}]}
-```
+The plan output includes `commands[0].argv` for `ep` execution and
+`record_after.argv` for recording against the originating plan. Inspect the
+job and get cost approval before execution, then run those exact commands.
+The recording command includes `--plan`; each plan has a unique results path.
 
-Run the command externally, then record:
 ```bash
-labeling record run --kind sample --results data/results.sample.ep
 labeling preview latest --human
 labeling approve sample
 ```
 
 ### Iterating on the spec
 
-If the sample labels don't look right, edit `labeling.yaml` and repeat:
+If the sample labels need revision, edit `labeling.yaml` and repeat:
 ```bash
-labeling validate && labeling generate
+labeling validate
+labeling generate --job revision_2
 labeling sample --n 20
 labeling plan sample --latest
-# run externally
-labeling record run --kind sample --results data/results.sample.ep
+# After approval, execute commands[0].argv, then record_after.argv.
 labeling preview latest --human
 ```
 
-Each iteration appends new artifacts; old samples and runs are preserved.
+Choose a new job directory for each revision, or explicitly authorize
+`--replace-generated`. Each sample and plan preserves its archived job.
+A changed dataset or spec invalidates earlier approvals for reuse.
 
 ### Sampling strategies
 
@@ -183,7 +183,7 @@ After user approval:
 ```bash
 labeling plan full --reuse-approved-sample  # requires_user_approval: true
 # run externally
-labeling record run --kind full --results data/results.ep
+# Execute this plan’s record_after.argv, including --plan.
 ```
 
 ---
@@ -249,3 +249,15 @@ The `.labeling/` directory is treated as an audit log:
 - `labeling docs show getting-started` — step-by-step walkthrough
 - `labeling docs show data-model` — file format reference
 - `labeling docs show troubleshooting` — common errors
+
+## Source and output integrity
+
+Each model/agent/iteration has its own label source. Use `label_sources` from a
+recorded multi-rater run. Imports require a fresh source ID for each revision;
+identical duplicate rows count as one vote, and conflicting duplicates are errors.
+For long-form multi-rater imports, source IDs are prefixed with the requested import
+name (for example, `panel__alice`).
+
+Exports and report files require `--replace-output` to replace an existing file.
+Report context is capped at 64 KiB and includes `bounds` metadata describing
+truncation. Full source artifacts remain available in the audit store.

@@ -6,6 +6,7 @@ Complete walkthrough from a raw CSV to a labeled dataset and report.
 
 ## Prerequisites
 
+- Python 3.11–3.13 and Git. Installation selects a pinned EDSL revision with `.ep` support.
 - `labeling` installed: `pip install -e .` (from the `labeling/` package directory)
 - A CSV file with your data
 - An EDSL-compatible model API key set in your environment
@@ -96,7 +97,8 @@ quality:
 **Key rules:**
 - Every field listed under `fields` must exist as a column in your CSV
 - `columns_used` controls which columns appear in generated scenario code
-- `id_column` must match a column name in your CSV
+- `id_column` must match a column name in your CSV and contain unique, nonblank values
+- Every question field must also appear in `columns_used` (or be the ID column)
 
 ---
 
@@ -132,26 +134,22 @@ labeling sample --n 20
 labeling plan sample --latest
 ```
 
-`plan sample` returns the exact shell command to run, e.g.:
-```json
-{
-  "commands": [{"cwd": ".", "argv": ["ep", "run", "edsl_jobs/job_a/sample_jobs.ep", "--output", "data/results.sample.ep"]}]
-}
-```
+The plan returns `commands[0].argv` for execution and `record_after.argv` for
+recording. Inspect the job and obtain approval before running any command that
+incurs model cost. Execute the exact returned `ep` command, then the exact
+`record_after` command. It includes `--plan` with the originating audit plan.
+Each plan uses its own results path; keep both commands together.
 
-Run that command (outside the CLI):
 ```bash
-ep run edsl_jobs/job_a/sample_jobs.ep --output data/results.sample.ep
-```
-
-Then record the results:
-```bash
-labeling record run --kind sample --results data/results.sample.ep
 labeling preview latest --human
 labeling approve sample
 ```
 
-Review the preview. If the labels look wrong, edit `labeling.yaml` and run `labeling validate && labeling generate` again, then draw a new sample and repeat.
+Review the preview before approving it. If labels need revision, edit
+`labeling.yaml`, validate, and generate to a new job directory (for example,
+`labeling generate --job revision_2`). Then sample and plan again. Use
+`--replace-generated` only after explicitly choosing to replace an existing
+convenience copy; archived jobs remain intact.
 
 ---
 
@@ -163,18 +161,19 @@ After the user approves the sample labels:
 labeling plan full --reuse-approved-sample
 ```
 
-This returns `requires_user_approval: true`. **Do not proceed without explicit user consent** — running the full dataset incurs model API costs.
+This returns `requires_user_approval: true`. **Do not proceed without explicit
+user consent** — running the full dataset incurs model API costs.
 
-After approval, run the returned command:
+Run `commands[0].argv` from this full plan, then its `record_after.argv`.
+The job contains only remaining rows. Using the original full-dataset job
+would rerun approved rows and fail validation when recording against this plan.
+If the approved sample already covers every row, export its sources directly;
+there is no remaining execution to perform.
 
-```bash
-ep run edsl_jobs/job_a/jobs.ep --output data/results.ep
-```
-
-After approval, run the generated command, then record:
-```bash
-labeling record run --kind full --results data/results.ep
-```
+Plans bind the job, rubric snapshot, and dataset fingerprint. Results must match
+the planned scenarios, models, and question coverage. Changed data or a changed
+rubric requires a new reviewed sample. Recording without `--plan` is supported
+for analysis, but cannot authorize sample reuse.
 
 ---
 
@@ -189,8 +188,14 @@ The export writes `data/cooked/labeled_results.csv` with columns like `label_<qu
 
 ---
 
-`record run` returns the stable source ID and question/row coverage. Recorded
-EDSL answers do not need to be exported and re-imported.
+Use the source returned by `record run`; `full_run` above is the first
+single-rater example. Multiple models or iterations produce a `label_sources`
+list, with a distinct source for each model/agent/iteration combination. Export
+or aggregate those explicit sources. Recorded answers need no re-import.
+
+Exports refuse to overwrite an existing file. Choose a new `--output`, or use
+`--replace-output` after reviewing the old file. Source data and audit records
+cannot be export destinations.
 
 ## Step 9: Report Handoff
 
@@ -199,7 +204,7 @@ labeling report context
 labeling report template
 ```
 
-These produce bounded evidence and a noncanonical Markdown scaffold. The calling
+These produce evidence capped at 64 KiB, with explicit truncation metadata, and a noncanonical Markdown scaffold. The calling
 report agent owns the final prose, branding, and canonical report paths. Use
 `labeling report package` only when a standalone package analytical report is
 explicitly wanted.
@@ -216,7 +221,7 @@ explicitly wanted.
 | Generate EDSL code | `labeling generate` |
 | Create a sample | `labeling sample --n 20` |
 | Plan a sample run | `labeling plan sample --latest` |
-| Record run results | `labeling record run --kind sample --results data/results.sample.ep` |
+| Record run results | Execute the plan’s `record_after.argv`, including `--plan` |
 | Preview results | `labeling preview latest --human` |
 | Approve sample reuse | `labeling approve sample` |
 | Import labels | `labeling labels import <rater_id> <file.csv>` |

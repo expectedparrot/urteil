@@ -23,16 +23,16 @@ def write(path: Path, text: str) -> None:
     path.write_text(text)
 
 
-def write_results_ep(path: Path, rows: list[dict], question_name: str = "label") -> None:
+def write_results_ep(path: Path, rows: list[dict], question_name: str = "label", jobs=None) -> None:
     question = QuestionFreeText(question_name=question_name, question_text="Label {{ scenario.text }}")
-    survey = Survey([question])
+    survey = jobs.survey if jobs is not None else Survey([question])
     results = Results(
         survey=survey,
         data=[
             Result(
                 agent=Agent(),
                 scenario=Scenario({"id": str(row["id"]), "text": row.get("text", "")}),
-                model=Model("test"),
+                model=jobs.models[0] if jobs is not None else Model("test"),
                 iteration=0,
                 answer={question_name: row[question_name]},
                 survey=survey,
@@ -71,17 +71,13 @@ def test_init_validate_generate_sample_plan_record_preview(tmp_path, monkeypatch
 
     result = run_cli(capsys, ["plan", "sample", "--latest"])
     assert result["commands"][0]["argv"][0:2] == ["ep", "run"]
-    assert result["commands"][0]["argv"][2].endswith("sample_jobs.ep")
+    assert result["commands"][0]["argv"][2].endswith("_jobs.ep")
 
     result = run_cli(capsys, ["plan", "full"])
     assert result["requires_user_approval"] is True
-    assert result["commands"][0]["argv"] == [
-        "ep",
-        "run",
-        "edsl_jobs/job_a/jobs.ep",
-        "--output",
-        "data/results.ep",
-    ]
+    assert result["commands"][0]["argv"][:2] == ["ep", "run"]
+    assert result["commands"][0]["argv"][2] == result["contract"]["jobs"]
+    assert result["record_after"]["argv"][-2:] == ["--plan", result["artifacts"]["plan"]]
 
     results_path = project / "data/results.sample.ep"
     write_results_ep(results_path, [{"id": "1", "text": "alpha yes", "label": "Yes"}])
@@ -348,11 +344,13 @@ def test_full_plan_reuses_approved_sample_and_merges_provenance(tmp_path, monkey
     sample = run_cli(capsys, ["sample", "--n", "1", "--seed", "7"])
     _, sample_rows = labeling_cli.read_csv_rows(project / sample["artifacts"]["sample"])
     sample_row = sample_rows[0]
+    sample_plan = run_cli(capsys, ["plan", "sample", "--latest"])
     write_results_ep(
         project / "data/results.sample.ep",
         [{"id": sample_row["id"], "text": sample_row["text"], "label": "Yes"}],
+        jobs=Jobs.load(str(project / sample_plan["contract"]["jobs"])),
     )
-    run_cli(capsys, ["record", "run", "--kind", "sample", "--results", "data/results.sample.ep"])
+    run_cli(capsys, ["record", "run", "--kind", "sample", "--results", "data/results.sample.ep", "--plan", sample_plan["artifacts"]["plan"]])
     approval = run_cli(capsys, ["approve", "sample"])
     assert approval["approval"]["rows"] == 1
 
@@ -366,8 +364,9 @@ def test_full_plan_reuses_approved_sample_and_merges_provenance(tmp_path, monkey
     write_results_ep(
         project / "data/results.ep",
         [{"id": row["id"], "text": row["text"], "label": "No"} for row in remaining_rows],
+        jobs=remaining_jobs,
     )
-    full = run_cli(capsys, ["record", "run", "--kind", "full", "--results", "data/results.ep"])
+    full = run_cli(capsys, ["record", "run", "--kind", "full", "--results", "data/results.ep", "--plan", plan["artifacts"]["plan"]])
     assert full["rows"] == 3
     manifest = json.loads((project / full["artifacts"]["run"] / "manifest.json").read_text())
     assert [item["kind"] for item in manifest["provenance"]] == ["approved_sample", "full"]

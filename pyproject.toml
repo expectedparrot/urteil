@@ -7,7 +7,7 @@ name = "research-labeling"
 version = "0.1.0"
 description = "Agent-first CLI for research data labeling workflows"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.11,<3.14"
 license = { file = "LICENSE" }
 authors = [{ name = "Expected Parrot, Inc." }]
 keywords = ["data-labeling", "llm", "research", "cli"]
@@ -20,7 +20,8 @@ classifiers = [
   "Programming Language :: Python :: 3 :: Only",
 ]
 dependencies = [
-  "edsl>=1.0.8",
+  # Released 1.0.8 lacks the Git-backed .ep API; pin a verified upstream revision.
+  "edsl @ git+https://github.com/expectedparrot/edsl.git@7a3a3399f2b107b9272ab6ade72f3549ed02e2e9",
   "PyYAML>=6.0"
 ]
 

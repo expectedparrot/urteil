@@ -7,6 +7,10 @@ Labeling is an agent-first CLI for reproducible LLM-as-rater data labeling workf
 
 ## Install
 
+Use Python 3.11–3.13 and have Git available. The package pins a verified EDSL
+Git revision because released EDSL 1.0.8 does not include the required `.ep`
+artifact API. This pin also installs the compatible `ep` CLI.
+
 Install from GitHub:
 
 ```bash
@@ -187,7 +191,7 @@ Canonical sequence:
 6. `labeling sample` — select a low-cost sample.
 7. `labeling plan sample --latest` — get the exact command and run plan for the latest sample.
 8. Run the returned `ep run ...` command outside Labeling when approved.
-9. `labeling record run --kind sample --results data/results.sample.ep` — register and normalize the EDSL results as a first-class label source.
+9. Execute the plan’s `record_after.argv`, including `--plan`, to verify and normalize results as label sources.
 10. `labeling preview` — review sample quality with the user.
 11. Approve accepted sample labels with `labeling approve sample`; revise the spec instead when needed.
 12. `labeling plan full --reuse-approved-sample` — build Jobs only for rows not already approved.
@@ -224,12 +228,13 @@ Output: a validated spec, generated EDSL job, sample manifest, and run plan for 
 After running the plan command from the generated output, record the EDSL results:
 
 ```bash
-labeling record run --kind sample --results data/results.sample.ep
+# Execute the plan’s record_after.argv, including its exact --results and --plan paths.
 labeling preview latest --human
 ```
 
 `record run` loads `Results.ep` directly and returns a stable source ID such as
-`sample_run` or `full_run`. Metrics and exports accept that ID immediately; no
+`sample_run` or `full_run`. Multi-rater runs return separate `label_sources`
+for each model/agent/iteration. Metrics and exports accept those IDs immediately; no
 `ep results export` and re-import round trip is needed.
 
 ### Comparing model labels to gold data
@@ -251,8 +256,9 @@ Output: imported labels, classification metrics against gold labels, preview row
 ```bash
 labeling labels import gpt4o results/gpt4o.csv --id-column row_id --label-columns issue_category,urgency
 labeling labels import claude results/claude.csv --id-column row_id --label-columns issue_category,urgency
-labeling aggregate create --name majority --sources gpt4o claude --method majority
-labeling export --final-label-source majority --output outputs/majority_labels.csv
+labeling aggregate create --method majority-vote --raters gpt4o,claude
+# Export using the aggregation ID returned in artifacts.aggregation.
+labeling export --final-label-source <aggregation_id> --output outputs/majority_labels.csv
 ```
 
 Output: an aggregate label source that can be exported or evaluated.
@@ -316,3 +322,15 @@ labeling commands use structured responses for agent workflows. Treat validation
 ## License
 
 Labeling is released under the [MIT License](LICENSE).
+
+## Integrity guarantees
+
+Use each plan's returned execution and recording commands together. Recording
+with `--plan` verifies the original job, scenario contents, model configuration,
+and required answers. Approval additionally checks that the current dataset and
+rubric still match. Unplanned imports remain available for analysis but cannot
+authorize sample reuse.
+
+Each rater has a distinct source; a revised CSV import needs a new source ID.
+Exports reject accidental replacement; choose another `--output` or explicitly
+use `--replace-output`. Report context is bounded to 64 KiB with truncation metadata.

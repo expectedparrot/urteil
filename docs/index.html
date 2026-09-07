@@ -88,13 +88,8 @@ ep inspect edsl_jobs/job_a/jobs.ep</code></pre>
     <h2>3. Sample before spending at scale</h2>
     <pre><code>labeling sample --n 30 --strategy random
 labeling plan sample --latest</code></pre>
-    <p>The sample command writes both the sampled rows and <code>edsl_jobs/job_a/sample_jobs.ep</code>. The plan returns an argv array equivalent to:</p>
-    <pre><code>ep run edsl_jobs/job_a/sample_jobs.ep \
-  --output data/results.sample.ep</code></pre>
-    <p>Only run that command after reviewing the model, question wording, scenario count, output path, and cost risk. Then bring the result back into the audit store:</p>
-    <pre><code>labeling record run --kind sample \
-  --results data/results.sample.ep
-labeling preview latest --human
+    <p>The sample command preserves a portable Jobs artifact. Inspect the plan's <code>commands[0].argv</code> and obtain approval before model execution. Run that exact command, then <code>record_after.argv</code>, which includes the originating <code>--plan</code>. Each plan has a unique results path.</p>
+    <pre><code>labeling preview latest --human
 labeling approve sample</code></pre>
     <div class="grid">
       <div class="card"><h3>Revise when</h3><p>Options overlap, rationales reveal inconsistent interpretations, leakage is visible, or important edge cases are missing.</p></div>
@@ -106,11 +101,8 @@ labeling approve sample</code></pre>
     <h2>4. Run the full dataset</h2>
     <pre><code>labeling plan full --reuse-approved-sample</code></pre>
     <p>The returned plan has <code>requires_user_approval: true</code>. After explicit approval, run its exact command:</p>
-    <pre><code>ep run edsl_jobs/job_a/jobs.ep \
-  --output data/results.ep
-
-labeling record run --kind full --results data/results.ep
-labeling preview latest --human</code></pre>
+    <p>Execute <code>commands[0].argv</code> and then <code>record_after.argv</code> from this full plan. It contains only remaining rows; the original full job would rerun approved rows. If the approved sample covers the entire dataset, export it directly.</p>
+    <pre><code>labeling preview latest --human</code></pre>
     <p>Labeling accepts portable <code>Results.ep</code> artifacts and immediately normalizes each recorded run as a source such as <code>full_run</code>. Metrics and export consume that source directly. With approved-sample reuse, the full source records both accepted-sample and remaining-run provenance.</p>
   </section>
 

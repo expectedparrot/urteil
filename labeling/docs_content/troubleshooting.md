@@ -113,9 +113,9 @@ A `multiple_choice` question has no `options` list.
 
 ### `would_overwrite`
 
-`labeling generate` found a hand-edited generated file and refused to overwrite it.
+The requested output file already exists. Generated jobs, exports, and reports preserve existing files by default.
 
-**Fix:** Either restore the file to its generated state, or pass `--replace-generated` to force overwrite (this discards your edits).
+**Fix:** Choose a new job directory or output path. After reviewing the existing file, explicitly use `--replace-generated` for a generated convenience job, or `--replace-output` for an export/report. Audit records and source inputs are protected.
 
 ---
 
@@ -131,7 +131,7 @@ A results file passed to `labeling record run --results` does not exist.
 
 No run target was provided and no latest run exists.
 
-**Fix:** Run `labeling record run --kind sample --results data/results.sample.ep` to register a run first, or pass an explicit run directory path.
+**Fix:** Execute the originating plan’s `record_after.argv` to register the results with `--plan`, or pass an explicit recorded run directory path.
 
 ---
 
@@ -235,3 +235,27 @@ The most common cause is a question name mismatch between the reference and cand
 
 - `labeling docs show workflow` — phase guide
 - `labeling docs show data-model` — file format reference
+
+## Provenance and source integrity errors
+
+- `stale_spec` / `stale_dataset`: The rubric or data changed. Generate a new job,
+  sample, plan, and review before approving reuse.
+- `unverified_sample_run`: The run was recorded without an originating plan.
+  Record against the correct plan using its `record_after.argv`. If no matching
+  plan exists, build and review a new sample.
+- `invalid_job_provenance`: An archived job or rubric snapshot is missing or
+  modified. Rebuild the artifacts through the CLI.
+- `result_survey_mismatch` / `result_scenario_mismatch` / `result_rater_mismatch`:
+  The Results artifact does not match the named plan. Use the plan that actually
+  produced these results; do not relabel old results as a new run.
+- `incomplete_results` / `result_question_mismatch`: Required rows, raters, or
+  answers are missing. Inspect execution errors through `ep` before recording.
+- `duplicate_row_id` / `blank_row_id`: Repair dataset IDs before generating jobs.
+- `excluded_question_field`: Include the field in `dataset.columns_used`.
+- `source_collision`: Reimporting a source would duplicate votes. Give a revision
+  a fresh source ID.
+- `conflicting_labels`: One source has different labels for the same row/question.
+  Separate the raters or revisions before importing. Historical conflicting
+  records are rejected without editing the audit store.
+- `protected_output`: Choose a destination outside `.labeling/` that does not
+  replace `labeling.yaml` or the source dataset.

@@ -1,308 +1,57 @@
 from __future__ import annotations
 
 import argparse
-import csv
 import gzip
-import hashlib
 import json
+import os
 import random
 import shutil
 import sys
+import tempfile
 from collections import Counter, defaultdict
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-LABELING_DIRS = [
-    "events",
-    "datasets",
-    "specs",
-    "schemas",
-    "generated",
-    "plans",
-    "approvals",
-    "samples",
-    "runs",
-    "reviews",
-    "raters",
-    "assignments",
-    "labels",
-    "gold",
-    "reliability",
-    "aggregations",
-    "metrics",
-    "comparisons",
-    "adjudications",
-    "canonicalizations",
-    "rules",
-    "exports",
-    "manifests",
-    "report_contexts",
-]
-
-LIKELY_LABEL_NAMES = {
-    "label",
-    "labels",
-    "target",
-    "class",
-    "category",
-    "gold",
-    "gold_label",
-    "species",
-    "sentiment",
-    "outcome",
-    "y",
-}
-
-
-class LabelingError(Exception):
-    def __init__(
-        self,
-        code: str,
-        message: str,
-        path: str | None = None,
-        hint: str = "",
-        details: dict[str, Any] | None = None,
-    ):
-        super().__init__(message)
-        self.code = code
-        self.message = message
-        self.path = path
-        self.hint = hint
-        self.details = details or {}
-
-    def to_json(self) -> dict[str, Any]:
-        item = {"code": self.code, "message": self.message}
-        if self.path:
-            item["path"] = self.path
-        if self.hint:
-            item["hint"] = self.hint
-        item.update(self.details)
-        return item
-
-
-def now_id() -> str:
-    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-
-
-def project_root() -> Path:
-    current = Path.cwd()
-    for path in [current, *current.parents]:
-        if (path / ".labeling").exists() or (path / "labeling.yaml").exists():
-            return path
-    return current
-
-
-def labeling_dir(root: Path) -> Path:
-    return root / ".labeling"
-
-
-def ensure_store(root: Path) -> None:
-    base = labeling_dir(root)
-    for name in LABELING_DIRS:
-        (base / name).mkdir(parents=True, exist_ok=True)
-
-
-def rel(path: Path, root: Path) -> str:
-    try:
-        return str(path.resolve().relative_to(root.resolve()))
-    except ValueError:
-        return str(path)
-
-
-def write_json(path: Path, data: Any) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
-
-
-def unique_path(path: Path) -> Path:
-    if not path.exists():
-        return path
-    if path.suffix:
-        stem = path.with_suffix("")
-        suffix = path.suffix
-    else:
-        stem = path
-        suffix = ""
-    for i in range(2, 1000):
-        candidate = Path(f"{stem}_{i}{suffix}")
-        if not candidate.exists():
-            return candidate
-    raise LabelingError("path_collision", f"Could not create a unique append-only path for {path}")
-
-
-def read_json(path: Path) -> Any:
-    return json.loads(path.read_text())
-
-
-def emit(data: dict[str, Any], human: bool = False) -> int:
-    if data.get("command") in {"meta", "agent", "readme"} and "markdown" in data:
-        print(data["markdown"])
-        return 0 if data.get("ok") else 1
-    if human:
-        if data.get("ok"):
-            print(data.get("message") or json.dumps(data, indent=2))
-            artifacts = data.get("artifacts") or {}
-            for key, value in artifacts.items():
-                print(f"{key}: {value}")
-        else:
-            for error in data.get("errors", []):
-                print(f"{error.get('code')}: {error.get('message')}", file=sys.stderr)
-    else:
-        print(json.dumps(data, indent=2, sort_keys=True))
-    return 0 if data.get("ok") else 1
-
-
-def sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as f:
-        for chunk in iter(lambda: f.read(1024 * 1024), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
-def load_spec(root: Path) -> dict[str, Any]:
-    spec_path = root / "labeling.yaml"
-    if not spec_path.exists():
-        raise LabelingError("missing_spec", "labeling.yaml does not exist.", hint="Run `labeling init <dir> --csv data.csv` to create the project.")
-    data = yaml.safe_load(spec_path.read_text()) or {}
-    if not isinstance(data, dict):
-        raise LabelingError("invalid_spec", "labeling.yaml must contain a mapping.", hint="Check labeling.yaml for YAML syntax errors.")
-    return data
-
-
-def spec_dataset_path(root: Path, spec: dict[str, Any]) -> Path:
-    dataset = spec.get("dataset") or {}
-    path = dataset.get("path")
-    if not path:
-        raise LabelingError("missing_dataset_path", "dataset.path is required.", "dataset.path", hint="Set `dataset.path` in labeling.yaml to the relative path of your CSV.")
-    p = Path(path)
-    return p if p.is_absolute() else root / p
-
-
-def read_csv_rows(path: Path) -> tuple[list[str], list[dict[str, str]]]:
-    with path.open(newline="", encoding="utf-8-sig") as f:
-        reader = csv.DictReader(f)
-        rows = [dict(row) for row in reader]
-        return list(reader.fieldnames or []), rows
-
-
-def write_csv_rows(path: Path, fieldnames: list[str], rows: list[dict[str, Any]]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=fieldnames, extrasaction="ignore")
-        writer.writeheader()
-        for row in rows:
-            writer.writerow(row)
-
-
-def likely_label_columns(columns: list[str]) -> list[str]:
-    out = []
-    for col in columns:
-        normalized = col.strip().lower()
-        if normalized in LIKELY_LABEL_NAMES or normalized.endswith("_label") or normalized.endswith("_gold"):
-            out.append(col)
-    return out
-
-
-def parse_csv_list(value: str | None) -> list[str]:
-    return [item.strip() for item in (value or "").split(",") if item.strip()]
-
-
-def parse_label_columns(value: str, available: list[str]) -> list[tuple[str, str]]:
-    columns = parse_csv_list(value)
-    if not columns:
-        columns = [c for c in likely_label_columns(available)]
-    pairs = []
-    for item in columns:
-        if ":" in item:
-            source, question = item.split(":", 1)
-            pairs.append((source.strip(), question.strip()))
-        else:
-            pairs.append((item, item))
-    return pairs
-
-
-def add_synthetic_row_id(source: Path, output: Path, column: str) -> Path:
-    columns, rows = read_csv_rows(source)
-    if column in columns:
-        return source
-    new_columns = [column] + columns
-    new_rows = []
-    for i, row in enumerate(rows, start=1):
-        new_rows.append({column: str(i), **row})
-    write_csv_rows(output, new_columns, new_rows)
-    return output
-
-
-def append_event(root: Path, event: dict[str, Any]) -> Path:
-    ensure_store(root)
-    ts = now_id()
-    path = unique_path(labeling_dir(root) / "events" / f"{ts}_{event.get('command', 'event')}.jsonl")
-    event = {"created_at": ts, **event}
-    path.write_text(json.dumps(event, sort_keys=True) + "\n")
-    return path
-
-
-def update_latest(root: Path, updates: dict[str, Any]) -> Path:
-    path = labeling_dir(root) / "manifests" / "latest.json"
-    current = read_json(path) if path.exists() else {}
-    current.update(updates)
-    write_json(path, current)
-    return path
-
-
-def latest_manifest(root: Path) -> dict[str, Any]:
-    path = labeling_dir(root) / "manifests" / "latest.json"
-    return read_json(path) if path.exists() else {}
-
-
-def snapshot_spec(root: Path) -> Path:
-    ensure_store(root)
-    source = root / "labeling.yaml"
-    if not source.exists():
-        raise LabelingError("missing_spec", "labeling.yaml does not exist.")
-    dest = unique_path(labeling_dir(root) / "specs" / f"spec_{now_id()}.yaml")
-    shutil.copy2(source, dest)
-    update_latest(root, {"spec": rel(dest, root), "spec_sha256": sha256_file(dest)})
-    return dest
-
-
-def profile_dataset(path: Path, id_column: str | None = None) -> dict[str, Any]:
-    columns, rows = read_csv_rows(path)
-    missing: dict[str, int] = {c: 0 for c in columns}
-    lengths: dict[str, list[int]] = {c: [] for c in columns}
-    for row in rows:
-        for c in columns:
-            value = row.get(c, "")
-            if value == "" or value is None:
-                missing[c] += 1
-            lengths[c].append(len(str(value)))
-    text_stats = {}
-    for c, vals in lengths.items():
-        vals_sorted = sorted(vals)
-        text_stats[c] = {
-            "min": vals_sorted[0] if vals_sorted else 0,
-            "max": vals_sorted[-1] if vals_sorted else 0,
-            "mean": round(sum(vals_sorted) / len(vals_sorted), 2) if vals_sorted else 0,
-        }
-    duplicate_ids = 0
-    if id_column and id_column in columns:
-        ids = [row.get(id_column, "") for row in rows]
-        duplicate_ids = len(ids) - len(set(ids))
-    return {
-        "path": str(path),
-        "sha256": sha256_file(path),
-        "rows": len(rows),
-        "columns": columns,
-        "likely_label_columns": likely_label_columns(columns),
-        "missing": missing,
-        "text_length": text_stats,
-        "duplicate_ids": duplicate_ids,
-        "sample_rows": rows[:3],
-    }
+from .core import (
+    LabelingError,
+    add_synthetic_row_id,
+    append_event,
+    check_output_path,
+    emit,
+    ensure_store,
+    labeling_dir,
+    latest_manifest,
+    likely_label_columns,
+    load_spec,
+    now_id,
+    parse_csv_list,
+    parse_label_columns,
+    profile_dataset,
+    project_root,
+    read_csv_rows,
+    read_json,
+    rel,
+    sha256_file,
+    snapshot_spec,
+    spec_dataset_path,
+    unique_path,
+    update_latest,
+    write_csv_rows,
+    write_json,
+)
+from .provenance import check_current_contract, job_contract, load_contract, validate_results
+from .sources import (
+    NORMALIZED_LABEL_FIELDS,
+    label_source_catalog,
+    labels_for_source,
+    load_all_normalized_labels,
+    normalize_results_ep,
+    unique_labels,
+    unique_source_id,
+)
+from .spec import build_jobs, validate_spec
 
 
 def command_init(args: argparse.Namespace) -> dict[str, Any]:
@@ -416,61 +165,6 @@ def command_inspect(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
-def validate_spec(root: Path, spec: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
-    errors: list[dict[str, Any]] = []
-    warnings: list[str] = []
-    dataset = spec.get("dataset") or {}
-    questions = spec.get("questions") or []
-    try:
-        csv_path = spec_dataset_path(root, spec)
-        columns, _ = read_csv_rows(csv_path)
-    except LabelingError as e:
-        return [e.to_json()], warnings
-    except FileNotFoundError:
-        return [{"code": "missing_dataset", "message": f"Dataset does not exist: {dataset.get('path')}", "path": "dataset.path"}], warnings
-
-    id_column = dataset.get("id_column")
-    if id_column and id_column not in columns:
-        errors.append({"code": "unknown_id_column", "message": f"id_column '{id_column}' is not present.", "path": "dataset.id_column"})
-    for idx, col in enumerate(dataset.get("columns_used") or []):
-        if col not in columns:
-            errors.append({"code": "unknown_column", "message": f"Column '{col}' is not present.", "path": f"dataset.columns_used[{idx}]"})
-    for col, question in (dataset.get("gold_columns") or {}).items():
-        if col not in columns:
-            errors.append({"code": "unknown_gold_column", "message": f"Gold column '{col}' is not present.", "path": f"dataset.gold_columns.{col}"})
-
-    seen = set()
-    qnames = set()
-    supported = {"yes_no", "multiple_choice", "list", "free_text", "number"}
-    for i, q in enumerate(questions):
-        name = q.get("name")
-        if not name:
-            errors.append({"code": "missing_question_name", "message": "Question name is required.", "path": f"questions[{i}].name"})
-        elif name in seen:
-            errors.append({"code": "duplicate_question_name", "message": f"Duplicate question name '{name}'.", "path": f"questions[{i}].name"})
-        else:
-            seen.add(name)
-            qnames.add(name)
-        qtype = q.get("type")
-        if qtype not in supported:
-            errors.append({"code": "unsupported_question_type", "message": f"Unsupported question type '{qtype}'.", "path": f"questions[{i}].type"})
-        fields = q.get("fields") or []
-        if not fields:
-            errors.append({"code": "missing_question_fields", "message": "Question must reference at least one field.", "path": f"questions[{i}].fields"})
-        for j, field in enumerate(fields):
-            if field not in columns:
-                errors.append({"code": "unknown_question_field", "message": f"Question field '{field}' is not present.", "path": f"questions[{i}].fields[{j}]"})
-        if qtype == "multiple_choice" and not q.get("options"):
-            errors.append({"code": "missing_options", "message": "multiple_choice questions require options.", "path": f"questions[{i}].options"})
-    for i, q in enumerate(questions):
-        skip = q.get("skip_if")
-        if skip:
-            referenced = [name for name in qnames if name in skip]
-            if not referenced:
-                warnings.append(f"questions[{i}].skip_if does not appear to reference a known question.")
-    return errors, warnings
-
-
 def command_validate(args: argparse.Namespace) -> dict[str, Any]:
     root = project_root()
     ensure_store(root)
@@ -491,78 +185,22 @@ def command_validate(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
-def render_field_block(fields: list[str]) -> str:
-    return "\\n".join([f"{field}: {{{{ scenario.{field} }}}}" for field in fields])
-
-
-def build_jobs(spec: dict[str, Any], csv_path: Path):
-    """Build an EDSL Jobs object without executing model inference."""
-    try:
-        from edsl import (
-            Jobs,
-            Model,
-            ModelList,
-            QuestionFreeText,
-            QuestionList,
-            QuestionMultipleChoice,
-            QuestionNumerical,
-            QuestionYesNo,
-            ScenarioList,
-            Survey,
-        )
-    except ImportError as exc:
-        raise LabelingError(
-            "missing_edsl",
-            "EDSL is required to build Jobs.ep artifacts.",
-            hint="Install the package dependencies with `python -m pip install -e .`.",
-        ) from exc
-
-    question_types = {
-        "yes_no": QuestionYesNo,
-        "multiple_choice": QuestionMultipleChoice,
-        "list": QuestionList,
-        "free_text": QuestionFreeText,
-        "number": QuestionNumerical,
-    }
-    questions = []
-    for item in spec.get("questions") or []:
-        text = (item.get("prompt", "") + "\n\n" + render_field_block(item.get("fields") or [])).strip()
-        kwargs = {"question_name": item["name"], "question_text": text}
-        if item.get("type") == "multiple_choice":
-            kwargs["question_options"] = item.get("options")
-        questions.append(question_types[item["type"]](**kwargs))
-    survey = Survey(questions)
-    for item in spec.get("questions") or []:
-        if item.get("skip_if"):
-            survey = survey.add_skip_rule(item["name"], item["skip_if"])
-
-    dataset = spec.get("dataset") or {}
-    columns_used = dataset.get("columns_used") or []
-    keep = list(dict.fromkeys(([dataset.get("id_column")] if dataset.get("id_column") else []) + columns_used))
-    scenarios = ScenarioList.from_source("csv", str(csv_path))
-    if keep:
-        scenarios = ScenarioList([scenario.select(*[column for column in keep if column]) for scenario in scenarios])
-
-    models_config = spec.get("models") or []
-    if not models_config:
-        models_config = [spec.get("model") or {}]
-    models = []
-    for item in models_config:
-        kwargs = {}
-        if item.get("service"):
-            kwargs["service_name"] = item["service"]
-        if item.get("temperature") is not None:
-            kwargs["temperature"] = item["temperature"]
-        models.append(Model(model_name=item.get("name"), **kwargs))
-    return Jobs(survey=survey, scenarios=scenarios, models=ModelList(models))
-
-
-def save_jobs_artifact(jobs, path: Path, message: str) -> None:
-    """Save a portable Jobs.ep artifact, replacing only generated output."""
+def save_jobs_artifact(jobs, path: Path, message: str, *, replace: bool = False) -> None:
+    """Save a new artifact; replacement must be explicitly authorized by the caller."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    if path.exists():
-        path.unlink()
-    jobs.git.save(str(path), message=message)
+    if path.exists() and not replace:
+        raise LabelingError("would_overwrite", f"Jobs artifact already exists: {path}")
+    with tempfile.TemporaryDirectory(dir=path.parent, prefix=".jobs-") as temporary:
+        staged = Path(temporary) / path.name
+        jobs.git.save(str(staged), message=message)
+        if replace:
+            os.replace(staged, path)
+        else:
+            # A concurrent writer cannot make an append-only save replace a file.
+            try:
+                os.link(staged, path)
+            except FileExistsError as exc:
+                raise LabelingError("would_overwrite", f"Jobs artifact already exists: {path}") from exc
 
 
 def command_generate(args: argparse.Namespace) -> dict[str, Any]:
@@ -574,10 +212,12 @@ def command_generate(args: argparse.Namespace) -> dict[str, Any]:
         return {"ok": False, "command": "generate", "project_root": str(root), "errors": errors, "warnings": warnings}
     ts = now_id()
     gen_root = unique_path(labeling_dir(root) / "generated" / f"gen_{ts}")
+    job_path = root / "edsl_jobs" / args.job / "jobs.ep"
+    if not args.dry_run:
+        check_output_path(root, job_path, args.replace_generated)
     jobs = build_jobs(spec, spec_dataset_path(root, spec))
     generated_job = gen_root / "jobs.ep"
     save_jobs_artifact(jobs, generated_job, "Create full labeling jobs")
-    job_path = root / "edsl_jobs" / args.job / "jobs.ep"
     if not args.dry_run:
         if job_path.exists() and not args.replace_generated:
             raise LabelingError(
@@ -585,13 +225,12 @@ def command_generate(args: argparse.Namespace) -> dict[str, Any]:
                 f"Generated Jobs artifact already exists: {rel(job_path, root)}",
                 hint="Pass --replace-generated after reviewing the existing artifact.",
             )
-        save_jobs_artifact(jobs, job_path, "Create full labeling jobs")
+        save_jobs_artifact(jobs, job_path, "Create full labeling jobs", replace=args.replace_generated)
     files = [rel(job_path, root)] if not args.dry_run else []
     manifest = {
-        "id": f"gen_{ts}",
+        "id": gen_root.name,
         "files": files,
-        "jobs": rel(generated_job, root),
-        "spec_sha256": sha256_file(root / "labeling.yaml"),
+        **job_contract(root, generated_job),
         "format": "edsl_jobs_ep",
     }
     write_json(gen_root / "manifest.json", manifest)
@@ -617,11 +256,16 @@ def command_sample(args: argparse.Namespace) -> dict[str, Any]:
     root = project_root()
     ensure_store(root)
     spec = load_spec(root)
+    errors, warnings = validate_spec(root, spec)
+    if errors:
+        return {"ok": False, "command": "sample", "errors": errors, "warnings": warnings}
     csv_path = spec_dataset_path(root, spec)
     columns, rows = read_csv_rows(csv_path)
     selected: list[dict[str, str]]
     strategy = args.strategy
-    n = args.n or (spec.get("quality") or {}).get("sample_size") or 20
+    n = args.n if args.n is not None else (spec.get("quality") or {}).get("sample_size", 20)
+    if n <= 0:
+        raise LabelingError("invalid_sample_size", "Sample size must be positive.")
     rng = random.Random(args.seed)
     if strategy == "random":
         selected = rng.sample(rows, min(n, len(rows)))
@@ -644,6 +288,8 @@ def command_sample(args: argparse.Namespace) -> dict[str, Any]:
         selected = [row for row in rows if row.get(args.id_column, "") in ids]
     else:
         raise LabelingError("unsupported_strategy", f"Unsupported sample strategy: {strategy}")
+    if not selected:
+        raise LabelingError("empty_sample", "The sampling criteria selected no rows.")
     ts = now_id()
     path = unique_path(labeling_dir(root) / "samples" / f"sample_{ts}_{strategy}_n{len(selected)}.csv")
     write_csv_rows(path, columns, selected)
@@ -657,13 +303,12 @@ def command_sample(args: argparse.Namespace) -> dict[str, Any]:
         "spec_sha256": sha256_file(root / "labeling.yaml"),
     }
     manifest_path = path.with_suffix(".json")
-    write_json(manifest_path, manifest)
     jobs = build_jobs(spec, path)
     sample_jobs = path.with_name(f"{path.stem}_jobs.ep")
     save_jobs_artifact(jobs, sample_jobs, "Create sample labeling jobs")
-    runnable_jobs = root / "edsl_jobs" / "job_a" / "sample_jobs.ep"
+    runnable_jobs = unique_path(root / "edsl_jobs" / "job_a" / "sample_jobs.ep")
     save_jobs_artifact(jobs, runnable_jobs, "Create sample labeling jobs")
-    manifest["jobs"] = rel(sample_jobs, root)
+    manifest.update(job_contract(root, sample_jobs))
     write_json(manifest_path, manifest)
     update_latest(
         root,
@@ -690,126 +335,85 @@ def command_plan(args: argparse.Namespace) -> dict[str, Any]:
     ensure_store(root)
     latest = latest_manifest(root)
     kind = args.kind
-    ts = now_id()
-    commands = []
-    reuse_approved_sample = None
+    path = unique_path(labeling_dir(root) / "plans" / f"plan_{now_id()}_{kind}.json")
+    reuse = None
     if kind == "sample":
-        sample = args.sample or latest.get("sample")
-        if not sample:
-            raise LabelingError("missing_sample", "No sample was provided and no latest sample exists.")
-        jobs_path = latest.get("sample_jobs")
-        if args.sample:
-            sample_path = Path(args.sample)
-            if not sample_path.is_absolute():
-                direct_path = root / sample_path
-                sample_path = direct_path if direct_path.exists() else labeling_dir(root) / "samples" / sample_path.name
-            candidate = sample_path.with_name(f"{sample_path.stem}_jobs.ep")
-            jobs_path = rel(candidate, root) if candidate.exists() else None
-        if not jobs_path:
-            raise LabelingError("missing_sample_jobs", "No sample Jobs.ep artifact exists.", hint="Run `labeling sample` again.")
-        commands.append({
-            "cwd": ".",
-            "argv": ["ep", "run", jobs_path, "--output", "data/results.sample.ep"],
-            "expected_outputs": ["data/results.sample.ep"],
-        })
+        sample_ref = args.sample or latest.get("sample")
+        if not sample_ref:
+            raise LabelingError("missing_sample", "Create a sample before planning its execution.")
+        sample_path = Path(sample_ref)
+        if not sample_path.is_absolute():
+            direct = root / sample_path
+            sample_path = direct if direct.exists() else labeling_dir(root) / "samples" / sample_path.name
+        manifest_path = sample_path.with_suffix(".json")
+        if not manifest_path.exists():
+            raise LabelingError("missing_sample_manifest", "The sample has no job manifest; create a new sample.")
+        contract = read_json(manifest_path)
     elif kind == "full":
-        jobs_path = Path(latest.get("jobs") or "edsl_jobs/job_a/jobs.ep")
-        if not jobs_path.is_absolute():
-            jobs_path = root / jobs_path
-        if not jobs_path.exists():
-            raise LabelingError("missing_jobs", "Full Jobs.ep artifact does not exist.", hint="Run `labeling generate`.")
-        if args.reuse_approved_sample:
-            approval_ref = latest.get("sample_approval")
-            if not approval_ref:
-                raise LabelingError(
-                    "missing_sample_approval",
-                    "No approved sample is available for reuse.",
-                    hint="Review the sample and run `labeling approve sample`.",
-                )
-            approval = read_json(root / approval_ref)
-            current_spec_sha = sha256_file(root / "labeling.yaml")
-            if approval.get("spec_sha256") != current_spec_sha:
-                raise LabelingError(
-                    "stale_sample_approval",
-                    "The approved sample used a different labeling spec or model configuration.",
-                    hint="Generate and review a new sample before requesting reuse.",
-                )
-            generated_ref = latest.get("generated")
-            generated_manifest = read_json(root / generated_ref / "manifest.json") if generated_ref else {}
-            if generated_manifest.get("spec_sha256") != current_spec_sha:
-                raise LabelingError(
-                    "stale_full_jobs",
-                    "The full Jobs.ep artifact was generated from a different spec.",
-                    hint="Run `labeling generate --replace-generated` before planning the full run.",
-                )
-            spec = load_spec(root)
-            dataset_path = spec_dataset_path(root, spec)
-            columns, dataset_rows = read_csv_rows(dataset_path)
-            id_column = (spec.get("dataset") or {}).get("id_column")
-            reused_ids = set(approval.get("row_ids") or [])
-            remaining_rows = [row for row in dataset_rows if str(row.get(id_column, "")) not in reused_ids]
-            if not remaining_rows:
-                raise LabelingError("no_remaining_rows", "The approved sample already covers every dataset row.")
-            remaining_csv = unique_path(labeling_dir(root) / "samples" / f"remaining_{ts}.csv")
-            write_csv_rows(remaining_csv, columns, remaining_rows)
-            remaining_jobs = root / "edsl_jobs" / "job_a" / "remaining_jobs.ep"
-            save_jobs_artifact(build_jobs(spec, remaining_csv), remaining_jobs, "Create labeling jobs excluding approved sample")
-            jobs_path = remaining_jobs
-            reuse_approved_sample = {
-                "approval": approval_ref,
-                "sample_run": approval["sample_run"],
-                "sample_results": approval["sample_results"],
-                "reused_row_ids": sorted(reused_ids),
-                "reused_rows": len(reused_ids),
-                "remaining_rows": len(remaining_rows),
-                "remaining_csv": rel(remaining_csv, root),
-                "remaining_jobs": rel(remaining_jobs, root),
-                "spec_sha256": current_spec_sha,
-            }
-        commands.append({
-            "cwd": ".",
-            "argv": ["ep", "run", rel(jobs_path, root), "--output", "data/results.ep"],
-            "expected_outputs": ["data/results.ep"],
-        })
-    elif kind == "incremental":
-        raise LabelingError("not_implemented", "Incremental planning is not implemented in the MVP.")
+        generated_ref = latest.get("generated")
+        if not generated_ref:
+            raise LabelingError("missing_jobs", "Generate the full Jobs artifact before planning execution.")
+        contract = read_json(root / generated_ref / "manifest.json")
     else:
-        raise LabelingError("unsupported_plan", f"Unsupported plan kind: {kind}")
+        raise LabelingError("not_implemented", "Incremental planning is not implemented.")
+    check_current_contract(root, contract)
+    load_contract(root, contract)
+    if kind == "full" and args.reuse_approved_sample:
+        approval_ref = latest.get("sample_approval")
+        if not approval_ref:
+            raise LabelingError("missing_sample_approval", "Review and approve a recorded sample before reuse.")
+        approval = read_json(root / approval_ref)
+        check_current_contract(root, approval)
+        sample_run = root / approval["sample_run"]
+        if sha256_file(sample_run / "normalized.csv") != approval["normalized_sha256"]:
+            raise LabelingError("invalid_sample_provenance", "Approved sample labels have changed.")
+        spec = load_spec(root)
+        columns, dataset_rows = read_csv_rows(spec_dataset_path(root, spec))
+        reused_ids = set(approval["row_ids"])
+        id_column = spec["dataset"]["id_column"]
+        if not reused_ids <= {row[id_column] for row in dataset_rows}:
+            raise LabelingError("invalid_sample_provenance", "Approved sample IDs are outside the dataset.")
+        remaining_rows = [row for row in dataset_rows if row[id_column] not in reused_ids]
+        if not remaining_rows:
+            raise LabelingError("no_remaining_rows", "The approved sample covers the dataset; export its label sources directly.")
+        remaining_csv = labeling_dir(root) / "samples" / f"remaining_{path.stem}.csv"
+        remaining_jobs = remaining_csv.with_suffix(".ep")
+        write_csv_rows(remaining_csv, columns, remaining_rows)
+        save_jobs_artifact(build_jobs(spec, remaining_csv), remaining_jobs, "Create jobs excluding approved sample")
+        contract = {**contract, "jobs": rel(remaining_jobs, root), "jobs_sha256": sha256_file(remaining_jobs)}
+        reuse = {
+            "approval": approval_ref,
+            "approval_sha256": sha256_file(root / approval_ref),
+            "sample_run": approval["sample_run"],
+            "sample_results": approval["sample_results"],
+            "normalized_sha256": approval["normalized_sha256"],
+            "reused_row_ids": sorted(reused_ids),
+            "reused_rows": len(reused_ids),
+            "remaining_rows": len(remaining_rows),
+            "remaining_csv": rel(remaining_csv, root),
+            "remaining_jobs": rel(remaining_jobs, root),
+        }
+    output = f"data/results.{path.stem}.ep"
     plan = {
         "ok": True,
         "command": f"plan {kind}",
-        "id": f"plan_{ts}_{kind}",
+        "kind": kind,
+        "id": path.stem,
         "project_root": str(root),
+        "contract": contract,
         "requires_user_approval": kind == "full",
-        "commands": commands,
-        "record_after": {
-            "cwd": ".",
-            "argv": [
-                "labeling",
-                "record",
-                "run",
-                "--kind",
-                kind,
-                "--results",
-                commands[0]["expected_outputs"][0],
-            ],
-        },
+        "commands": [{"cwd": ".", "argv": ["ep", "run", contract["jobs"], "--output", output], "expected_outputs": [output]}],
+        "record_after": {"cwd": ".", "argv": ["labeling", "record", "run", "--kind", kind, "--results", output, "--plan", rel(path, root)]},
         "warnings": [],
     }
-    if reuse_approved_sample:
-        plan["reuse_approved_sample"] = reuse_approved_sample
-    path = unique_path(labeling_dir(root) / "plans" / f"plan_{ts}_{kind}.json")
+    if reuse:
+        plan["reuse_approved_sample"] = reuse
     write_json(path, plan)
-    update_latest(root, {"plan": rel(path, root)})
+    update_latest(root, {"plan": rel(path, root), f"{kind}_plan": rel(path, root)})
     append_event(root, {"command": "plan", "kind": kind, "plan": rel(path, root)})
     plan["created"] = [rel(path, root)]
     plan["artifacts"] = {"plan": rel(path, root)}
-    plan["next"] = [
-        {
-            **plan["record_after"],
-            "reason": "Record and normalize the Results.ep artifact after `ep` finishes.",
-        }
-    ]
+    plan["next"] = [{**plan["record_after"], "reason": "Record Results after ep finishes, retaining this exact plan."}]
     return plan
 
 
@@ -830,16 +434,18 @@ def command_approve_sample(args: argparse.Namespace) -> dict[str, Any]:
     if not normalized_path.exists():
         raise LabelingError("missing_sample_labels", "The sample run has no normalized labels to approve.")
     _, rows = read_csv_rows(normalized_path)
-    sample_manifest_ref = manifest.get("sample_manifest") or latest.get("sample_manifest")
-    sample_manifest = read_json(root / sample_manifest_ref) if sample_manifest_ref else {}
-    current_spec_sha = sha256_file(root / "labeling.yaml")
-    if sample_manifest.get("spec_sha256") != current_spec_sha:
+    contract = manifest.get("contract")
+    if not contract or not manifest.get("verified"):
         raise LabelingError(
-            "stale_sample_run",
-            "The latest sample was built from a different spec or model configuration.",
-            hint="Generate and record a new sample before approving it.",
+            "unverified_sample_run",
+            "Sample reuse requires results verified against their originating plan.",
+            hint="Record results using the plan's record_after command, including --plan.",
         )
-    row_ids = sorted({row.get("row_id", "") for row in rows if row.get("row_id")})
+    check_current_contract(root, contract)
+    jobs, spec = load_contract(root, contract)
+    if sha256_file(normalized_path) != manifest.get("normalized_sha256"):
+        raise LabelingError("invalid_sample_provenance", "Recorded labels have changed.")
+    row_ids = sorted({str(s[spec["dataset"]["id_column"]]) for s in jobs.scenarios})
     approval = {
         "id": f"approval_{now_id()}_sample",
         "kind": "sample",
@@ -847,10 +453,12 @@ def command_approve_sample(args: argparse.Namespace) -> dict[str, Any]:
         "sample_run": rel(run_dir, root),
         "sample_results": manifest["results"],
         "label_source": manifest.get("label_source"),
+        "label_sources": manifest["label_sources"],
         "row_ids": row_ids,
         "rows": len(row_ids),
         "questions": manifest.get("questions", []),
-        "spec_sha256": current_spec_sha,
+        **contract,
+        "normalized_sha256": sha256_file(normalized_path),
     }
     path = unique_path(labeling_dir(root) / "approvals" / f"{approval['id']}.json")
     write_json(path, approval)
@@ -873,232 +481,107 @@ def command_approve_sample(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
-NORMALIZED_LABEL_FIELDS = [
-    "row_id",
-    "rater_id",
-    "question_name",
-    "label_value",
-    "label_raw",
-    "confidence",
-    "rationale",
-    "labeled_at",
-    "source_file",
-    "model",
-    "run_id",
-]
-
-
-def _available_source_ids(root: Path) -> set[str]:
-    return {row.get("rater_id", "") for row in load_all_normalized_labels(root) if row.get("rater_id")}
-
-
-def unique_source_id(root: Path, requested: str) -> str:
-    existing = _available_source_ids(root)
-    if requested not in existing:
-        return requested
-    for index in range(2, 1000):
-        candidate = f"{requested}_{index}"
-        if candidate not in existing:
-            return candidate
-    raise LabelingError("source_collision", f"Could not allocate a unique label source based on {requested!r}.")
-
-
-def normalize_results_ep(root: Path, results_path: Path, run_id: str, source_id: str) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    try:
-        from edsl import Results
-
-        results = Results.load(str(results_path))
-    except Exception as exc:
-        raise LabelingError(
-            "invalid_results_ep",
-            f"Could not load EDSL Results artifact: {results_path}",
-            hint=str(exc),
-        ) from exc
-
-    spec = load_spec(root)
-    id_column = (spec.get("dataset") or {}).get("id_column")
-    if not id_column:
-        raise LabelingError("missing_id_column", "dataset.id_column is required to normalize recorded results.")
-    normalized: list[dict[str, Any]] = []
-    models: set[str] = set()
-    for result in results:
-        scenario = dict(getattr(result, "scenario", {}) or {})
-        answer = dict(getattr(result, "answer", {}) or {})
-        row_id = scenario.get(id_column)
-        if row_id is None or str(row_id) == "":
-            raise LabelingError(
-                "missing_result_row_id",
-                f"A Results row does not contain dataset ID column {id_column!r}.",
-                details={"available_scenario_fields": sorted(scenario)},
-            )
-        model_obj = getattr(result, "model", None)
-        model_name = str(
-            getattr(model_obj, "model", None)
-            or getattr(model_obj, "model_name", None)
-            or getattr(model_obj, "_model_", None)
-            or "unknown"
-        )
-        models.add(model_name)
-        for question, value in answer.items():
-            if value is None:
-                continue
-            normalized.append(
-                {
-                    "row_id": str(row_id),
-                    "rater_id": source_id,
-                    "question_name": str(question),
-                    "label_value": value if isinstance(value, str) else json.dumps(value, sort_keys=True),
-                    "label_raw": value if isinstance(value, str) else json.dumps(value, sort_keys=True),
-                    "confidence": "",
-                    "rationale": "",
-                    "labeled_at": "",
-                    "source_file": rel(results_path, root),
-                    "model": model_name,
-                    "run_id": run_id,
-                }
-            )
-    questions = sorted({row["question_name"] for row in normalized})
-    row_ids = sorted({row["row_id"] for row in normalized})
-    coverage = {question: len({row["row_id"] for row in normalized if row["question_name"] == question}) for question in questions}
-    return normalized, {
-        "rows": len(row_ids),
-        "labels": len(normalized),
-        "questions": questions,
-        "question_coverage": coverage,
-        "models": sorted(models),
-    }
-
-
 def command_record_run(args: argparse.Namespace) -> dict[str, Any]:
+    from edsl import Results
+
     root = project_root()
     ensure_store(root)
-    results = Path(args.results)
-    if not results.is_absolute():
-        results = root / results
-    if not results.exists():
-        raise LabelingError("missing_results", f"Results file does not exist: {results}")
-    if results.suffix != ".ep":
-        raise LabelingError(
-            "invalid_results_format",
-            "Recorded EDSL results must use the portable .ep format.",
-            path=str(results),
-            hint="Run the generated Jobs artifact with `ep run <jobs.ep> --output <results.ep>`.",
-        )
-    ts = now_id()
-    run_dir = unique_path(labeling_dir(root) / "runs" / f"run_{ts}_{args.kind}")
-    run_dir.mkdir(parents=True, exist_ok=False)
-    dest = run_dir / results.name
-    if args.reference_only:
-        dest = results
-    else:
-        shutil.copy2(results, dest)
+    results_path = Path(args.results)
+    if not results_path.is_absolute():
+        results_path = root / results_path
+    if not results_path.is_file():
+        raise LabelingError("missing_results", f"Results file does not exist: {results_path}")
+    if results_path.suffix != ".ep":
+        raise LabelingError("invalid_results_format", "Recorded EDSL results must use the portable .ep format.")
+    try:
+        results = Results.load(str(results_path))
+    except Exception as exc:
+        raise LabelingError("invalid_results_ep", f"Could not load Results: {results_path}", hint=str(exc)) from exc
+    plan = None
+    plan_path = None
+    contract = None
+    spec = load_spec(root)
+    if args.plan:
+        plan_path = root / args.plan
+        plan = read_json(plan_path)
+        if plan.get("kind") != args.kind or not plan.get("contract"):
+            raise LabelingError("invalid_run_plan", "The originating plan must match the recorded run kind and contain a job contract.")
+        contract = plan["contract"]
+        jobs, spec = load_contract(root, contract)
+        validate_results(results, jobs, spec)
+    run_dir = unique_path(labeling_dir(root) / "runs" / f"run_{now_id()}_{args.kind}")
+    dest = results_path if args.reference_only else run_dir / results_path.name
     source_id = unique_source_id(root, args.label_source or f"{args.kind}_run")
-    normalized, coverage = normalize_results_ep(root, dest, run_dir.name, source_id)
+    normalized, coverage = normalize_results_ep(root, dest, run_dir.name, source_id, results=results, spec=spec)
     provenance = [{"run_id": run_dir.name, "kind": args.kind, "results": rel(dest, root)}]
-    latest_plan_ref = latest_manifest(root).get("plan")
-    if args.kind == "full" and latest_plan_ref:
-        latest_plan_path = root / latest_plan_ref
-        latest_plan = read_json(latest_plan_path) if latest_plan_path.exists() else {}
-        reuse = latest_plan.get("reuse_approved_sample")
-        if reuse:
-            sample_run_dir = root / reuse["sample_run"]
-            sample_normalized = sample_run_dir / "normalized.csv"
-            if not sample_normalized.exists():
-                raise LabelingError("missing_reused_labels", "Approved sample run is missing normalized labels.")
-            _, reused_rows = read_csv_rows(sample_normalized)
-            reused_ids = {row.get("row_id", "") for row in reused_rows}
-            new_ids = {row.get("row_id", "") for row in normalized}
-            duplicate_ids = sorted(reused_ids & new_ids)
-            if duplicate_ids:
-                raise LabelingError(
-                    "reused_rows_rerun",
-                    "The remaining Results artifact contains approved sample rows.",
-                    details={"duplicate_row_ids": duplicate_ids},
-                )
-            expected_remaining = int(reuse.get("remaining_rows", 0))
-            if len(new_ids) != expected_remaining:
-                raise LabelingError(
-                    "incomplete_remaining_results",
-                    f"Expected {expected_remaining} remaining result rows but found {len(new_ids)}.",
-                    details={"expected_rows": expected_remaining, "actual_rows": len(new_ids)},
-                )
-            for row in reused_rows:
-                row["rater_id"] = source_id
-                normalized.append(row)
-            provenance.insert(0, {"run_id": sample_run_dir.name, "kind": "approved_sample", "results": reuse["sample_results"]})
-            coverage["rows"] = len({row["row_id"] for row in normalized})
-            coverage["labels"] = len(normalized)
-            coverage["questions"] = sorted({row["question_name"] for row in normalized})
-            coverage["question_coverage"] = {
-                question: len({row["row_id"] for row in normalized if row["question_name"] == question})
-                for question in coverage["questions"]
-            }
+    reuse = plan.get("reuse_approved_sample") if plan else None
+    if reuse:
+        if args.kind != "full":
+            raise LabelingError("invalid_run_plan", "Only full plans can reuse a sample.")
+        approval_path = root / reuse["approval"]
+        sample_normalized = root / reuse["sample_run"] / "normalized.csv"
+        if sha256_file(approval_path) != reuse["approval_sha256"] or sha256_file(sample_normalized) != reuse["normalized_sha256"]:
+            raise LabelingError("invalid_sample_provenance", "Approved sample provenance has changed.")
+        _, reused_rows = read_csv_rows(sample_normalized)
+        if {row["row_id"] for row in normalized} & set(reuse["reused_row_ids"]):
+            raise LabelingError("reused_rows_rerun", "Results rerun approved sample rows.")
+        for row in reused_rows:
+            identity = row.get("rater_key")
+            if identity not in coverage["rater_sources"]:
+                raise LabelingError("result_rater_mismatch", "Approved sample and remaining results use different raters.")
+            row["rater_id"] = coverage["rater_sources"][identity]
+            normalized.append(row)
+        provenance.insert(0, {"run_id": Path(reuse["sample_run"]).name, "kind": "approved_sample", "results": reuse["sample_results"]})
+    normalized = unique_labels(normalized)
+    if not normalized:
+        raise LabelingError("empty_results", "Results contain no nonempty labels to record.")
+    coverage["rows"] = len({row["row_id"] for row in normalized})
+    coverage["labels"] = len(normalized)
+    coverage["questions"] = sorted({row["question_name"] for row in normalized})
+    coverage["question_coverage"] = {
+        question: len({row["row_id"] for row in normalized if row["question_name"] == question})
+        for question in coverage["questions"]
+    }
+    run_dir.mkdir(parents=True, exist_ok=False)
+    if not args.reference_only:
+        shutil.copy2(results_path, dest)
     write_csv_rows(run_dir / "normalized.csv", NORMALIZED_LABEL_FIELDS, normalized)
+    label_source = coverage["label_sources"][0] if len(coverage["label_sources"]) == 1 else None
     manifest = {
         "id": run_dir.name,
         "kind": args.kind,
         "results": rel(dest, root),
-        "source_results": rel(results, root),
-        "sha256": sha256_file(results),
+        "source_results": rel(results_path, root),
+        "sha256": sha256_file(dest),
+        "normalized_sha256": sha256_file(run_dir / "normalized.csv"),
         "reference_only": args.reference_only,
-        "label_source": source_id,
+        "label_source": label_source,
         **coverage,
         "provenance": provenance,
+        "verified": bool(plan),
+        "contract": contract,
+        "plan": rel(plan_path, root) if plan_path else None,
+        "plan_sha256": sha256_file(plan_path) if plan_path else None,
     }
-    if args.kind == "sample":
-        manifest["sample_manifest"] = latest_manifest(root).get("sample_manifest")
     write_json(run_dir / "manifest.json", manifest)
     update_latest(root, {"run": rel(run_dir, root), f"{args.kind}_run": rel(run_dir, root)})
     append_event(root, {"command": "record run", "run": rel(run_dir, root)})
-    next_actions = [
-        {"cwd": ".", "argv": ["labeling", "preview", "latest", "--human"], "reason": "Review recorded labels."},
-        {
-            "cwd": ".",
-            "argv": ["labeling", "export", "--final-label-source", source_id],
-            "reason": "Export this label source.",
-        },
-    ]
-    all_rows = load_all_normalized_labels(root)
-    for other in label_source_catalog(root, all_rows):
-        if other["id"] == source_id:
-            continue
-        for question in sorted(set(other["questions"]) & set(coverage["questions"])):
-            if set(labels_for_source(all_rows, other["id"], question)) & set(
-                labels_for_source(all_rows, source_id, question)
-            ):
-                next_actions.insert(
-                    1,
-                    {
-                        "cwd": ".",
-                        "argv": [
-                            "labeling",
-                            "metrics",
-                            "classification",
-                            "--reference",
-                            other["id"],
-                            "--candidate",
-                            source_id,
-                            "--question",
-                            question,
-                        ],
-                        "reason": "Compare the recorded run with an overlapping label source.",
-                    },
-                )
-                break
+    next_actions = [{"cwd": ".", "argv": ["labeling", "preview", "latest", "--human"], "reason": "Review recorded labels."}]
+    next_actions.extend(
+        {"cwd": ".", "argv": ["labeling", "export", "--final-label-source", source], "reason": "Export this individual rater's labels."}
+        for source in coverage["label_sources"]
+    )
     return {
         "ok": True,
         "command": "record run",
         "project_root": str(root),
-        "created": [rel(run_dir, root), rel(run_dir / "manifest.json", root)],
-        "artifacts": {
-            "run": rel(run_dir, root),
-            "results": rel(dest, root),
-            "normalized": rel(run_dir / "normalized.csv", root),
-        },
+        "created": [rel(run_dir, root)],
+        "artifacts": {"run": rel(run_dir, root), "results": rel(dest, root), "normalized": rel(run_dir / "normalized.csv", root)},
         "run_id": run_dir.name,
-        "label_source": source_id,
+        "label_source": label_source,
         **coverage,
-        "warnings": [],
+        "verified": bool(plan),
+        "warnings": [] if plan else ["No originating --plan supplied. Labels are available for analysis, but this run cannot be approved for sample reuse."],
         "next": next_actions,
     }
 
@@ -1169,11 +652,18 @@ def command_labels_import(args: argparse.Namespace) -> dict[str, Any]:
         source = root / source
     if not source.exists():
         raise LabelingError("missing_labels", f"Labels file does not exist: {source}")
+    if args.rater in {item["id"] for item in label_source_catalog(root)}:
+        raise LabelingError("source_collision", f"Source {args.rater!r} already exists; use a new ID for a revision.")
     columns, rows = read_csv_rows(source)
+    if not columns:
+        raise LabelingError("empty_labels", "The label file has no columns.")
     id_col = args.id_column or ("row_id" if "row_id" in columns else columns[0])
+    if id_col not in columns:
+        raise LabelingError("unknown_id_column", f"ID column {id_col!r} is not present.")
     normalized: list[dict[str, Any]] = []
     if {"row_id", "rater_id", "question_name", "label_value"}.issubset(columns):
-        normalized = rows
+        raters = {row["rater_id"] for row in rows}
+        normalized = [{**row, "rater_id": args.rater if len(raters) == 1 else f"{args.rater}__{row['rater_id']}"} for row in rows]
     else:
         if getattr(args, "label_columns", None):
             pairs = parse_label_columns(args.label_columns, columns)
@@ -1201,6 +691,10 @@ def command_labels_import(args: argparse.Namespace) -> dict[str, Any]:
                         "source_file": rel(source, root),
                     }
                 )
+    normalized = unique_labels(normalized)
+    source_ids = sorted({row["rater_id"] for row in normalized})
+    if set(source_ids) & {item["id"] for item in label_source_catalog(root)}:
+        raise LabelingError("source_collision", "An imported source already exists; use a new ID for a revision.")
     ts = now_id()
     import_dir = unique_path(labeling_dir(root) / "labels" / f"import_{ts}_{args.rater}")
     import_dir.mkdir(parents=True, exist_ok=False)
@@ -1214,6 +708,7 @@ def command_labels_import(args: argparse.Namespace) -> dict[str, Any]:
     return {
         "ok": True,
         "command": "labels import",
+        "label_sources": source_ids,
         "project_root": str(root),
         "created": [rel(import_dir, root)],
         "artifacts": {"labels_import": rel(import_dir, root), "normalized": rel(import_dir / "normalized.csv", root)},
@@ -1240,6 +735,8 @@ def command_gold_import(args: argparse.Namespace) -> dict[str, Any]:
     if missing:
         raise LabelingError("unknown_gold_column", f"Gold columns are not present: {', '.join(missing)}")
     name = args.name or "gold"
+    if name in {item["id"] for item in label_source_catalog(root)}:
+        raise LabelingError("source_collision", f"Source {name!r} already exists; use a new ID for a revision.")
     normalized = []
     for row in rows:
         for source_col, question in pairs:
@@ -1259,6 +756,7 @@ def command_gold_import(args: argparse.Namespace) -> dict[str, Any]:
                     "source_file": rel(source, root),
                 }
             )
+    normalized = unique_labels(normalized)
     ts = now_id()
     gold_dir = unique_path(labeling_dir(root) / "gold" / f"gold_{ts}_{name}")
     gold_dir.mkdir(parents=True, exist_ok=False)
@@ -1416,6 +914,7 @@ def command_rule_apply(args: argparse.Namespace) -> dict[str, Any]:
     terms = [t.lower() for t in manifest["terms"]]
     out_rows = []
     counts = Counter()
+    source_id = unique_source_id(root, manifest["name"])
     for row in rows:
         text = row.get(field, "").lower()
         label = manifest["positive_label"] if any(term in text for term in terms) else manifest["negative_label"]
@@ -1423,7 +922,7 @@ def command_rule_apply(args: argparse.Namespace) -> dict[str, Any]:
         out_rows.append(
             {
                 "row_id": row.get(id_column, ""),
-                "rater_id": manifest["name"],
+                "rater_id": source_id,
                 "question_name": manifest["question"],
                 "label_value": label,
                 "label_raw": label,
@@ -1433,18 +932,21 @@ def command_rule_apply(args: argparse.Namespace) -> dict[str, Any]:
                 "source_file": rel(csv_path, root),
             }
         )
+    out_rows = unique_labels(out_rows)
     fields = ["row_id", "rater_id", "question_name", "label_value", "label_raw", "confidence", "rationale", "labeled_at", "source_file"]
     labels_path = unique_path(rule_dir / "labels.csv")
     write_csv_rows(labels_path, fields, out_rows)
     manifest["applied_to"] = rel(csv_path, root)
     manifest["labels"] = rel(labels_path, root)
     manifest["counts"] = dict(counts)
-    write_json(rule_dir / "manifest.json", manifest)
+    manifest["label_source"] = source_id
+    write_json(labels_path.with_suffix(".json"), manifest)
     update_latest(root, {"rule": rel(rule_dir, root)})
     append_event(root, {"command": "rule apply", "rule": rel(rule_dir, root)})
     return {
         "ok": True,
         "command": "rule apply",
+        "label_source": source_id,
         "project_root": str(root),
         "created": [rel(labels_path, root)],
         "artifacts": {"rule": rel(rule_dir, root), "labels": rel(labels_path, root)},
@@ -1478,82 +980,15 @@ def command_rule_show(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
-def load_all_normalized_labels(root: Path) -> list[dict[str, str]]:
-    rows: list[dict[str, str]] = []
-    runs_base = labeling_dir(root) / "runs"
-    if runs_base.exists():
-        for path in sorted(runs_base.glob("run_*/normalized.csv")):
-            _, part = read_csv_rows(path)
-            rows.extend(part)
-    base = labeling_dir(root) / "labels"
-    if base.exists():
-        for path in sorted(base.glob("import_*/normalized.csv")):
-            _, part = read_csv_rows(path)
-            rows.extend(part)
-    gold_base = labeling_dir(root) / "gold"
-    if gold_base.exists():
-        for path in sorted(gold_base.glob("gold_*/normalized.csv")):
-            _, part = read_csv_rows(path)
-            rows.extend(part)
-    rule_base = labeling_dir(root) / "rules"
-    if rule_base.exists():
-        for path in sorted(rule_base.glob("rule_*/labels*.csv")):
-            _, part = read_csv_rows(path)
-            rows.extend(part)
-    agg_base = labeling_dir(root) / "aggregations"
-    if agg_base.exists():
-        for path in sorted(agg_base.glob("aggregation_*/aggregated_labels.csv")):
-            _, part = read_csv_rows(path)
-            for row in part:
-                rows.append(
-                    {
-                        "row_id": row.get("row_id", ""),
-                        "rater_id": row.get("aggregate_id", ""),
-                        "question_name": row.get("question_name", ""),
-                        "label_value": row.get("label_value", ""),
-                        "label_raw": row.get("label_raw", ""),
-                        "confidence": "",
-                        "rationale": "",
-                        "labeled_at": "",
-                        "source_file": rel(path, root),
-                    }
-                )
-    return rows
-
-
-def label_source_catalog(root: Path, rows: list[dict[str, str]] | None = None) -> list[dict[str, Any]]:
-    rows = rows if rows is not None else load_all_normalized_labels(root)
-    grouped: dict[str, list[dict[str, str]]] = defaultdict(list)
-    for row in rows:
-        if row.get("rater_id"):
-            grouped[row["rater_id"]].append(row)
-    catalog = []
-    for source_id, source_rows in sorted(grouped.items()):
-        questions = sorted({row.get("question_name", "") for row in source_rows if row.get("question_name")})
-        row_ids = {row.get("row_id", "") for row in source_rows if row.get("row_id")}
-        catalog.append(
-            {
-                "id": source_id,
-                "rows": len(row_ids),
-                "labels": len(source_rows),
-                "questions": questions,
-                "question_coverage": {
-                    question: len({row.get("row_id", "") for row in source_rows if row.get("question_name") == question})
-                    for question in questions
-                },
-                "run_ids": sorted({row.get("run_id", "") for row in source_rows if row.get("run_id")}),
-                "source_files": sorted({row.get("source_file", "") for row in source_rows if row.get("source_file")}),
-            }
-        )
-    return catalog
-
-
 def command_aggregate_create(args: argparse.Namespace) -> dict[str, Any]:
     root = project_root()
     ensure_store(root)
     if args.method != "majority-vote":
         raise LabelingError("not_implemented", "Only majority-vote aggregation is implemented in the MVP.")
-    raters = [r.strip() for r in args.raters.split(",") if r.strip()]
+    raters = list(dict.fromkeys(r.strip() for r in args.raters.split(",") if r.strip()))
+    available = {item["id"] for item in label_source_catalog(root)}
+    if not raters or set(raters) - available:
+        raise LabelingError("unknown_label_source", "All requested raters must be existing label sources.")
     labels = [
         row for row in load_all_normalized_labels(root)
         if row.get("rater_id") in raters and (not args.question or row.get("question_name") == args.question)
@@ -1613,14 +1048,6 @@ def command_aggregate_create(args: argparse.Namespace) -> dict[str, Any]:
         "artifacts": {"aggregation": rel(agg_dir, root), "aggregated_labels": rel(agg_dir / "aggregated_labels.csv", root)},
         "rows": len(out_rows),
         "warnings": [],
-    }
-
-
-def labels_for_source(rows: list[dict[str, str]], source: str, question: str | None) -> dict[tuple[str, str], str]:
-    return {
-        (row.get("row_id", ""), row.get("question_name", "")): row.get("label_value", "")
-        for row in rows
-        if row.get("rater_id") == source and (not question or row.get("question_name") == question)
     }
 
 
@@ -1769,6 +1196,7 @@ def command_export(args: argparse.Namespace) -> dict[str, Any]:
     output = Path(args.output)
     if not output.is_absolute():
         output = root / output
+    check_output_path(root, output, args.replace_output)
     rows = list(wide.values())
     fields = sorted({key for row in rows for key in row.keys()})
     if "row_id" in fields:
@@ -1790,13 +1218,12 @@ def command_export(args: argparse.Namespace) -> dict[str, Any]:
         "artifacts": {"output": rel(output, root), "export": rel(export_dir, root)},
         "rows": len(rows),
         "warnings": [],
-        "next": [{"command": "labeling report", "reason": "Generate a quality report for the labeled dataset."}],
+        "next": [{"command": "labeling report context", "reason": "Create bounded report evidence."}],
     }
 
 
 def command_status(args: argparse.Namespace) -> dict[str, Any]:
     root = project_root()
-    ensure_store(root)
     from .workflow import phase_state
 
     latest = latest_manifest(root)
@@ -1835,17 +1262,43 @@ def command_status(args: argparse.Namespace) -> dict[str, Any]:
     )
     blockers = []
     actions = []
+    def current_contract(contract):
+        if not contract:
+            return False
+        try:
+            check_current_contract(root, contract)
+            load_contract(root, contract)
+            return True
+        except (LabelingError, OSError) as exc:
+            blockers.append({"code": "stale_artifact", "message": str(exc)})
+            return False
+
+    generated = read_json(root / latest["generated"] / "manifest.json") if latest.get("generated") else {}
+    sample_manifest = read_json(root / latest["sample_manifest"]) if latest.get("sample_manifest") else {}
+    approval = read_json(root / latest["sample_approval"]) if latest.get("sample_approval") else {}
+    jobs_current = current_contract(generated)
+    sample_current = current_contract(sample_manifest)
+    approval_current = current_contract(approval)
+    sample_run = read_json(root / latest["sample_run"] / "manifest.json") if latest.get("sample_run") else {}
+    sample_run_current = sample_run.get("verified") and current_contract(sample_run.get("contract"))
+    full_run = read_json(root / latest["full_run"] / "manifest.json") if latest.get("full_run") else {}
+    full_run_current = full_run.get("verified") and current_contract(full_run.get("contract"))
+    approved_all = bool(approval_current and approval.get("rows") == len(read_csv_rows(spec_dataset_path(root, load_spec(root)))[1]))
     if not (root / "labeling.yaml").exists():
         blockers.append({"code": "missing_spec", "message": "No labeling.yaml exists."})
-    elif not latest.get("jobs"):
-        actions.append({"cwd": ".", "argv": ["labeling", "generate"], "reason": "Build the full Jobs.ep artifact."})
-    if latest.get("jobs") and not latest.get("sample"):
+        actions.append({"cwd": ".", "argv": ["labeling", "init", ".", "--csv", "<dataset.csv>", "--id-column", "<id>"], "reason": "Initialize a labeling project with your dataset."})
+    elif not jobs_current:
+        argv = ["labeling", "generate"]
+        if latest.get("jobs"):
+            argv.extend(["--job", f"job_{now_id()}"])
+        actions.append({"cwd": ".", "argv": argv, "reason": "Build current Jobs without replacing existing artifacts."})
+    if jobs_current and not sample_current:
         actions.append({"cwd": ".", "argv": ["labeling", "sample", "--n", "20"], "reason": "Build a low-cost sample job."})
-    if latest.get("sample_jobs") and not latest.get("sample_run"):
+    if sample_current and not sample_run_current:
         actions.append({"cwd": ".", "argv": ["labeling", "plan", "sample", "--latest"], "reason": "Review the sample execution plan."})
-    if latest.get("sample_run") and not latest.get("sample_approval"):
+    if sample_run_current and not approval_current:
         actions.append({"cwd": ".", "argv": ["labeling", "approve", "sample"], "reason": "Approve reviewed sample labels for reuse."})
-    if latest.get("sample_approval") and not latest.get("full_run"):
+    if approval_current and not approved_all and not full_run_current:
         actions.append(
             {
                 "cwd": ".",
@@ -1892,15 +1345,16 @@ def command_status(args: argparse.Namespace) -> dict[str, Any]:
                 "source_ids": [source["id"] for source in sources],
             }
         )
-    run_sources = [source for source in sources if source["run_ids"]]
-    if run_sources:
-        actions.append(
-            {
-                "cwd": ".",
-                "argv": ["labeling", "export", "--final-label-source", run_sources[-1]["id"]],
-                "reason": "Export a recorded run label source.",
-            }
-        )
+    preferred_run = {}
+    if full_run_current or (full_run and not full_run.get("contract") and not sample_run_current):
+        preferred_run = full_run
+    elif sample_run_current:
+        preferred_run = sample_run
+    preferred_sources = preferred_run.get("label_sources") or ([preferred_run["label_source"]] if preferred_run.get("label_source") else [])
+    for source in preferred_sources:
+        output = unique_path(root / "data/cooked" / f"labeled_{source}.csv")
+        actions.append({"cwd": ".", "argv": ["labeling", "export", "--final-label-source", source, "--output", rel(output, root)],
+                        "reason": "Export the most recently recorded full run." if preferred_run is full_run else "Export available sample labels for review."})
     if sources:
         actions.append({"cwd": ".", "argv": ["labeling", "report", "context"], "reason": "Build bounded inputs for the report agent."})
     command_name = getattr(args, "command", "status")
@@ -1910,9 +1364,9 @@ def command_status(args: argparse.Namespace) -> dict[str, Any]:
         "project_root": str(root),
         "state": phase_state(root),
         "readiness": {
-            "sample_execution": bool(latest.get("sample_jobs")),
-            "sample_reuse": bool(latest.get("sample_approval")),
-            "full_execution": bool(latest.get("jobs")),
+            "sample_execution": sample_current,
+            "sample_reuse": approval_current,
+            "full_execution": jobs_current and approval_current and not approved_all,
             "metrics": bool(common_metrics),
             "export": bool(sources),
             "report_context": bool(sources),
@@ -1938,6 +1392,7 @@ def command_status(args: argparse.Namespace) -> dict[str, Any]:
 
 def command_report(args: argparse.Namespace) -> dict[str, Any]:
     from .report import gather_report_data, render_html_report, render_markdown_report
+    from .report_context import bound_context
 
     root = project_root()
     ensure_store(root)
@@ -1945,9 +1400,11 @@ def command_report(args: argparse.Namespace) -> dict[str, Any]:
     data = gather_report_data(root)
     if action == "context":
         ts = now_id()
-        output = Path(args.output) if args.output else labeling_dir(root) / "report_contexts" / f"context_{ts}.json"
+        output = Path(args.output) if args.output else unique_path(labeling_dir(root) / "report_contexts" / f"context_{ts}.json")
         if not output.is_absolute():
             output = root / output
+        if args.output:
+            check_output_path(root, output, args.replace_output)
         context = {
             "schema_version": "1.0",
             "generated_at": data["generated_at"],
@@ -1968,6 +1425,7 @@ def command_report(args: argparse.Namespace) -> dict[str, Any]:
                 "The report agent owns prose, branding, audience framing, and final canonical paths.",
             ],
         }
+        context = bound_context(context)
         write_json(output, context)
         append_event(root, {"command": "report context", "output": rel(output, root)})
         return {
@@ -1990,6 +1448,7 @@ def command_report(args: argparse.Namespace) -> dict[str, Any]:
         output = Path(args.output) if args.output else root / "writeup" / "labeling_report_template.md"
         if not output.is_absolute():
             output = root / output
+        check_output_path(root, output, args.replace_output)
         latest_context = sorted((labeling_dir(root) / "report_contexts").glob("context_*.json"))
         context_ref = rel(latest_context[-1], root) if latest_context else "<run `labeling report context`>"
         content = "\n".join(
@@ -2028,6 +1487,7 @@ def command_report(args: argparse.Namespace) -> dict[str, Any]:
     output = Path(args.output) if args.output else root / "writeup" / default_name
     if not output.is_absolute():
         output = root / output
+    check_output_path(root, output, args.replace_output)
     output.parent.mkdir(parents=True, exist_ok=True)
 
     content = render_html_report(data) if fmt == "html" else render_markdown_report(data)
@@ -2143,6 +1603,7 @@ def build_parser() -> argparse.ArgumentParser:
     rp.add_argument("--results", required=True)
     rp.add_argument("--label-source", help="Stable label-source ID (defaults to sample_run or full_run).")
     rp.add_argument("--reference-only", action="store_true")
+    rp.add_argument("--plan", help="Originating plan JSON, as provided by plan.record_after; required for sample reuse.")
     rp.set_defaults(func=command_record_run)
 
     p = sub.add_parser("preview")
@@ -2220,6 +1681,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--output", default="data/cooked/labeled_results.csv")
     p.add_argument("--final-label-source")
     p.add_argument("--include-aggregates", action="store_true")
+    p.add_argument("--replace-output", action="store_true", help="Explicitly replace an existing export file.")
     p.set_defaults(func=command_export)
 
     p = sub.add_parser("status")
@@ -2232,13 +1694,16 @@ def build_parser() -> argparse.ArgumentParser:
     report_sub = p.add_subparsers(dest="report_command", required=True)
     rp = report_sub.add_parser("context", help="Write bounded JSON inputs for an external report agent.")
     rp.add_argument("--output")
+    rp.add_argument("--replace-output", action="store_true")
     rp.set_defaults(func=command_report)
     rp = report_sub.add_parser("template", help="Write a noncanonical Markdown handoff template.")
     rp.add_argument("--output")
+    rp.add_argument("--replace-output", action="store_true")
     rp.set_defaults(func=command_report)
     rp = report_sub.add_parser("package", help="Optionally render a standalone package-owned analytical report.")
     rp.add_argument("--format", default="html", choices=["html", "markdown"])
     rp.add_argument("--output", help="Output path (default: writeup/labeling_package_report.{html,md})")
+    rp.add_argument("--replace-output", action="store_true")
     rp.set_defaults(func=command_report)
 
     p = sub.add_parser("docs", help="Read built-in documentation.")

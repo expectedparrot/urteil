@@ -101,7 +101,7 @@ my-project/
     jobs.ep                  # full portable EDSL Jobs artifact
     sample_jobs.ep           # sample portable EDSL Jobs artifact
   analysis/
-    export_labeled_csv.py    # generated
+    # optional user-owned analysis scripts
   .labeling/                 # append-only audit log
     events/                  # one file per command
     specs/                   # labeling.yaml snapshots

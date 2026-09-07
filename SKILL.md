@@ -209,9 +209,8 @@ Before running the full dataset, test on a small random sample.
 ```bash
 labeling sample --n 5
 labeling plan sample --latest
-# After reviewing the plan, run the returned command:
-ep run edsl_jobs/job_a/sample_jobs.ep --output data/results.sample.ep
-labeling record run --kind sample --results data/results.sample.ep
+# After approval, execute this plan’s commands[0].argv, then record_after.argv.
+# Keep its exact --results and --plan paths together.
 labeling preview latest --human
 ```
 
@@ -260,9 +259,8 @@ Jobs artifact; `ep` exclusively owns execution.
 
 ```bash
 labeling plan full
-# After explicit approval, run the returned command:
-ep run edsl_jobs/job_a/jobs.ep --output data/results.ep
-labeling record run --kind full --results data/results.ep
+# After explicit approval, execute commands[0].argv, then record_after.argv.
+# Use this plan’s job and --plan path; do not substitute a previous job.
 ```
 
 Note: For data-labeling jobs there is typically no `agent_list` — the default agent is used. If the user wants labels from a specific persona, add agents as usual.
@@ -368,7 +366,7 @@ print(f"Saved {output}")
 .PHONY: data export PLOTS TABLES report all
 
 data:
-	ep run edsl_jobs/job_a/jobs.ep --output data/results.ep
+	@echo "Execute the approved plan commands and record_after before running analysis."
 
 export: data/cooked/labeled_results.csv
 

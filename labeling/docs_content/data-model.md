@@ -228,3 +228,25 @@ aggregation_status    "ok" or "tie"
 
 - `labeling docs show troubleshooting` — error codes and fixes
 - `labeling docs show workflow` — phase guide
+
+## Immutable execution provenance
+
+Every new generated job and sample manifest includes `jobs`, `jobs_sha256`,
+`spec_snapshot`, `spec_sha256`, `dataset_path`, and `dataset_sha256`. Plans retain
+that contract and use an individual results path. `record_after.argv` includes
+the exact `--plan` path. A run records the contract, plan hash, normalized-label
+hash, and whether its Results were verified against the plan.
+
+Recorded multi-rater results include `rater_key` and `iteration` in normalized
+labels. The rater key fingerprints the model configuration, agent, and iteration.
+`label_sources` lists individually usable sources; `label_source` is null for
+multi-rater runs. Sample reuse maps each approved rater into its corresponding
+full-run source while preserving the original run ID on every label.
+
+Imports require distinct source IDs for revisions. Long-form multi-rater CSVs
+use `<import_name>__<original_rater>` source IDs. Duplicate identical labels have
+one vote; conflicting labels for the same source/row/question are rejected.
+
+Report-context JSON is limited to 64 KiB. Its `bounds` object records collection
+and string limits and whether evidence was truncated. Consult the preserved
+source artifacts for full detail.

@@ -6,16 +6,16 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .cli import (
+from .core import (
     LabelingError,
     labeling_dir,
     latest_manifest,
-    load_all_normalized_labels,
     load_spec,
     read_csv_rows,
     read_json,
     spec_dataset_path,
 )
+from .sources import load_all_normalized_labels
 
 _POSITIVE = {"yes", "true", "1", "positive", "correct", "match"}
 _NEGATIVE = {"no", "false", "0", "negative", "incorrect", "no match"}
