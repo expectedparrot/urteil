@@ -1,5 +1,11 @@
 # The mathematical manual
 
+The expanded manual includes the LLM annotation literature, independent human
+validation, descriptive prompt sensitivity, and a derivation of the finite-frame
+generalized difference estimator with uncertainty. A retrospective arithmetic
+example uses saved corpus references and is explicitly distinguished from fresh
+human validation. Operational guidance is in `labeling docs show validation`.
+
 *From Messages to Measurements: The Mathematics of LLM-Assisted Labeling*
 connects measurement definitions, coverage, confusion matrices, sampling,
 agreement, uncertainty, and error costs to Labeling's workflow.

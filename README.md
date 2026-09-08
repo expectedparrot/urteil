@@ -30,9 +30,11 @@ The CLI is available as either `labeling` or `python -m labeling`.
 
 Read the [worked HTML tutorial](https://expectedparrot.github.io/labeling/) for an end-to-end labeling project and the explicit `Jobs.ep` → `ep run` → `Results.ep` handoff.
 
-Read the [mathematical PDF manual](docs/manual.pdf), *From Messages to
+Read the [expanded mathematical PDF manual](docs/manual-research.pdf), *From Messages to
 Measurements*, for measurement definitions, classification metrics, coverage,
-sampling, correlated raters, paired comparisons, and error costs. It includes
+sampling, correlated raters, paired comparisons, and error costs. New chapters
+cover the LLM annotation literature, blinded human validation, prompt sensitivity,
+and corrected prevalence and mean estimates with uncertainty. It includes
 the completed 100-message comparison (91% GPT-4o mini, 95% GPT-4.1, 98% GPT-5)
 and explains why that small public sample does not establish deployment accuracy.
 Build the packaged sources and recompute its tables offline:
@@ -43,6 +45,20 @@ labeling docs manual --output-dir labeling-book --pdf
 
 Omit `--pdf` if TeX is unavailable. See `labeling docs show manual` for build
 requirements and the distinction between implemented metrics and teaching helpers.
+
+For the research workflow, start with:
+
+```bash
+labeling docs show literature
+labeling docs show validation
+```
+
+`labeling validation sample` freezes a full prediction table and draws a blinded
+human review sample with recorded inclusion probabilities. `validation import`
+preserves declared annotation provenance. `metrics stability` compares saved
+prompt variants; `estimate prevalence` and `estimate mean` correct finite-dataset
+estimates using complete independent human validation. These commands run offline
+and feed their evidence into `labeling report context`.
 
 ## Give this to your coding agent
 

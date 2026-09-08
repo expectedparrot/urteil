@@ -1,5 +1,13 @@
 # Data Model
 
+Independent validation artifacts live in `.labeling/validation/sample_*/`;
+corrected estimates in `.labeling/estimates/estimate_*/`; prompt sensitivity
+comparisons in `.labeling/comparisons/stability_*/`. Validation imports remain
+ordinary first-class sources under `.labeling/labels/import_*/`, with additional
+`annotation_mode` and `validation_sample` fields. `unspecified` provenance in the
+source catalog means the original import did not declare it. See
+`labeling docs show validation` for sampling contracts and inference limits.
+
 Reference for `labeling.yaml` structure, `.labeling/` directory layout, and key file formats.
 
 ---

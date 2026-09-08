@@ -1,5 +1,10 @@
 # Classification metrics
 
+For controlled prompt-variant comparisons, see `labeling docs show validation`
+and `labeling metrics stability`. Corrected prevalence and numeric means are
+available through `labeling estimate`; classification accuracy alone is not a
+correction for downstream measurement error.
+
 ```bash
 labeling metrics classification --reference human_gold --candidate full_run --question topic --zero-division 0
 ```

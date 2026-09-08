@@ -21,6 +21,13 @@ def test_manual_build_recomputes_saved_labels_offline(tmp_path, capsys):
     assert calculations["unanimous_reference_errors"] == 2
     assert calculations["paired"][-1]["b_wins"] == 3
     assert calculations["paired"][-1]["exact_p_two_sided"] == 0.25
+    demo = calculations["validation_illustration"]
+    assert demo["reference_kind"] == "retrospective existing corpus labels"
+    assert demo["validation_size"] == len(set(demo["selected_ids"])) == 20
+    assert demo["estimate"] == pytest.approx(.47)
+    assert demo["known_frame_mean"] == .5
+    assert (output / "generated_validation.tex").is_file()
+    assert (output / "05-research.tex").is_file()
     assert not (tmp_path / ".labeling").exists()
     assert (output / "generated_prevalence.tex").is_file()
     manifest = json.loads((output / "build-manifest.json").read_text())

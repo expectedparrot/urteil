@@ -36,6 +36,8 @@ LABELING_DIRS = [
     "exports",
     "manifests",
     "report_contexts",
+    "validation",
+    "estimates",
 ]
 
 LIKELY_LABEL_NAMES = {

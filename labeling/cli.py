@@ -1054,6 +1054,7 @@ def command_aggregate_create(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def command_status(args: argparse.Namespace) -> dict[str, Any]:
+    from .validation import research_evidence
     root = project_root()
     from .workflow import phase_state
 
@@ -1189,6 +1190,9 @@ def command_status(args: argparse.Namespace) -> dict[str, Any]:
     if sources:
         actions.append({"cwd": ".", "argv": ["labeling", "report", "context"], "reason": "Build bounded inputs for the report agent."})
     command_name = getattr(args, "command", "status")
+    if latest.get("validation_sample"):
+        actions.append({"cwd": ".", "argv": ["labeling", "docs", "show", "validation"],
+                        "reason": "Resume independent annotation or estimation for the archived validation sample."})
     return {
         "ok": True,
         "command": command_name,
@@ -1215,6 +1219,7 @@ def command_status(args: argparse.Namespace) -> dict[str, Any]:
         "aggregate_sources": aggregate_ids,
         "metric_comparisons": common_metrics,
         "metrics": metrics,
+        **research_evidence(root),
         "blockers": blockers,
         "next": actions,
         "warnings": [],
@@ -1224,6 +1229,7 @@ def command_status(args: argparse.Namespace) -> dict[str, Any]:
 def command_report(args: argparse.Namespace) -> dict[str, Any]:
     from .report import gather_report_data, render_html_report, render_markdown_report
     from .report_context import bound_context
+    from .validation import research_evidence
 
     root = project_root()
     ensure_store(root)
@@ -1252,6 +1258,7 @@ def command_report(args: argparse.Namespace) -> dict[str, Any]:
             "export_coverage": data["export_coverage"],
             "runs": data["runs"],
             "latest": data["latest"],
+            **research_evidence(root),
             "limitations": [
                 "This context is analytical input, not a final reader-facing report.",
                 "The report agent owns prose, branding, audience framing, and final canonical paths.",
@@ -1296,6 +1303,8 @@ def command_report(args: argparse.Namespace) -> dict[str, Any]:
                 "## Label distributions and quality evidence",
                 "",
                 "## Gold comparison and disagreements",
+                "",
+                "## Prompt sensitivity and corrected population estimates",
                 "",
                 "## Limitations",
                 "",
@@ -1509,6 +1518,43 @@ def build_parser() -> argparse.ArgumentParser:
     mp.add_argument("--positive-label")
     mp.add_argument("--zero-division", choices=["null", "0", "1"], default="null", help="Value for undefined precision/recall/F1 (default: null).")
     mp.set_defaults(func=command_metrics_classification)
+
+    from .stability import command_stability
+    from .validation import ANNOTATION_MODES, command_estimate, command_validation_import, command_validation_sample
+
+    mp = metrics_sub.add_parser("stability", help="Compare recorded prompt variants on the same question.")
+    mp.add_argument("--question", required=True)
+    mp.add_argument("--variants", required=True, help="JSON list of source/prompt/model/options declarations.")
+    mp.set_defaults(func=command_stability)
+
+    p = sub.add_parser("validation", help="Create blinded probability samples and import human references.")
+    validation_sub = p.add_subparsers(dest="validation_command", required=True)
+    vp = validation_sub.add_parser("sample")
+    vp.add_argument("--candidate", required=True)
+    vp.add_argument("--question", required=True)
+    vp.add_argument("--n", required=True, type=int)
+    vp.add_argument("--seed", type=int, default=1)
+    vp.set_defaults(func=command_validation_sample)
+    vp = validation_sub.add_parser("import")
+    vp.add_argument("sample", help="Archived validation sample path, or latest.")
+    vp.add_argument("--path", required=True)
+    vp.add_argument("--rater", required=True)
+    vp.add_argument("--annotation-mode", required=True, choices=ANNOTATION_MODES)
+    vp.set_defaults(func=command_validation_import)
+
+    p = sub.add_parser("estimate", help="Correct finite-dataset prevalence or means using independent validation.")
+    estimate_sub = p.add_subparsers(dest="estimate_command", required=True)
+    for kind in ("prevalence", "mean"):
+        ep = estimate_sub.add_parser(kind)
+        ep.add_argument("--sample", required=True)
+        ep.add_argument("--reference", required=True)
+        ep.add_argument("--confidence", type=float, default=0.95)
+        if kind == "prevalence":
+            ep.add_argument("--positive-label", required=True)
+        else:
+            ep.add_argument("--lower", type=float, required=True)
+            ep.add_argument("--upper", type=float, required=True)
+        ep.set_defaults(func=command_estimate)
 
     p = sub.add_parser("export")
     p.add_argument("--output", default="data/cooked/labeled_results.csv")

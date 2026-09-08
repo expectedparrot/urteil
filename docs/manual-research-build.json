@@ -1,0 +1,31 @@
+{
+  "labeling_version": "0.1.0",
+  "python_version": "3.11.0",
+  "compiler": "pdfTeX 3.141592653-2.6-1.40.27 (TeX Live 2025/Homebrew)",
+  "model_execution": false,
+  "input_kind": "observed_labels_from_completed_runs",
+  "files": {
+    "01-measurement.tex": "1d3795cf60d5e0103bbc7b0c014d093eb2e932ec9c35bc8383a4265de8179bda",
+    "02-evaluation.tex": "26abece2e81080a198b6e0a8069aea28c1bdba578fd88b670db39c4c2bb72e07",
+    "03-inference.tex": "2c8fc90de81b5d1ccad7048081268924a2e35959f00d6fdec06fe5e233c16276",
+    "04-example.tex": "7fc55e2b0524ba1034fefd7117d6e04166bfbbb2255f91ef5c6ea2a9af6048cd",
+    "05-research.tex": "05122846d0c1b3194bfc2082f72826e1b40cbcb4d2e7b59a619d85582742bca8",
+    "calculations.json": "088814443fddd3441981d6828e8159eeb44871765025f45a91761c8c643c6336",
+    "compiler-output.txt": "3e9a7cc5b6252a3c450a4e5234e4d5a5dac3e506affd4098c90eb7c208ce844a",
+    "generated_prevalence.tex": "353ee454fa9e26b9b650a3284cb01fdefe1b76039d90873ed9e50176f6ef9f60",
+    "generated_tables.tex": "19f05491a24a97c079b60ceadb74560a7b6ec6e2d4afd62925781ed11d69beb1",
+    "generated_validation.tex": "6dd41eb522017899a06d504b4db235701613098a33b10a2e0d659ee868dd6dcd",
+    "manual.aux": "c8566c1e8d472c40570c7884443b1ea0a84042bfad1d9c7d94bd69e5e549edaa",
+    "manual.log": "6c47dc47e3c47071a41a8332b28e4e5a99bacdaa6feef656aac1e222d3551749",
+    "manual.out": "99ddd130a3655735d71af09636960e0c74ede6ef8e1a38ec53a62f7fb762591a",
+    "manual.pdf": "4c07dfbe1db230c8203f11f19288a8e4079df4f83db54a15529eab224810dceb",
+    "manual.tex": "48724172349a2d8b2589bfb339054f897a9f3c449f30edca0b3929e40c3ffeff",
+    "manual.toc": "975a0473845d887cf9b031fa2cfdb507da4ad96caf8b7a90bf38144cf9495db4",
+    "references.tex": "563227f1cd13818358957dc1a6252cbeebb9262d40b675ba2ae4367fa6d39d43",
+    "sms_labels.csv": "8a006dc5e2161b7c6ad92da2d4402ec77ded7e64df55a54c95310a7589934de7",
+    "sms_provenance.json": "95673649afc98401340c2d827acd2c52797e46f553d372df56adf9cff9563cba",
+    "version.tex": "443783d223c673299e47fad6dc3d6c03e8270350a7fd48d138e369a2ee0d071b"
+  },
+  "published_pdf": "docs/manual-research.pdf",
+  "published_pdf_sha256": "4c07dfbe1db230c8203f11f19288a8e4079df4f83db54a15529eab224810dceb"
+}

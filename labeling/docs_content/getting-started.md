@@ -237,6 +237,9 @@ explicitly wanted.
 
 ## Next Steps
 
+- `labeling docs show validation` — blinded human samples, prompt sensitivity, and corrected estimates
+- `labeling docs show literature` — research informing the workflow
+
 - `labeling docs show workflow` — detailed phase guide
 - `labeling docs show data-model` — labeling.yaml reference and file formats
 - `labeling docs show troubleshooting` — error codes and fixes

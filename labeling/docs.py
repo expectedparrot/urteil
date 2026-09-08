@@ -4,6 +4,16 @@ import re
 from importlib import resources
 
 DOCS: dict[str, dict] = {
+    "validation": {
+        "title": "Human Validation, Prompt Sensitivity, and Corrected Estimates",
+        "summary": "Blinded probability samples, annotation provenance, prompt variants, and finite-population inference.",
+        "file": "validation.md",
+    },
+    "literature": {
+        "title": "Research on LLM Annotation",
+        "summary": "Selected readings on annotation quality, measurement error, prompt stability, and independent human validation.",
+        "file": "literature.md",
+    },
     "manual": {
         "title": "The Mathematics of Labeling",
         "summary": "Build the PDF manual: measurement, sampling, metrics, agreement, uncertainty, and cost.",

@@ -202,6 +202,8 @@ def label_source_catalog(root: Path, rows: list[dict[str, str]] | None = None) -
                 },
                 "run_ids": sorted({row.get("run_id", "") for row in source_rows if row.get("run_id")}),
                 "source_files": sorted({row.get("source_file", "") for row in source_rows if row.get("source_file")}),
+                "annotation_modes": sorted({row.get("annotation_mode", "unspecified") for row in source_rows}),
+                "validation_samples": sorted({row["validation_sample"] for row in source_rows if row.get("validation_sample")}),
             }
         )
     return catalog

@@ -7,6 +7,7 @@ import io
 import json
 import math
 import platform
+import random
 import shutil
 import subprocess
 from collections import Counter
@@ -16,6 +17,7 @@ from pathlib import Path
 
 from . import __version__
 from .core import LabelingError
+from .inference import corrected_mean
 from .metrics import classification_scores
 
 SOURCES = {"keywords": "Keywords", "gpt4o_mini": "GPT-4o mini", "gpt41": "GPT-4.1", "gpt5": "GPT-5"}
@@ -70,9 +72,19 @@ def worked_results(csv_text: str, provenance: dict) -> dict:
         for a, b in combinations(list(SOURCES)[1:], 2)
     ]
     unanimous = [r for r in rows if len({r[k] for k in list(SOURCES)[1:]}) == 1]
+    selected = random.Random(1729).sample(sorted(ids), 20)
+    by_id = {r["message_id"]: r for r in rows}
+    validation_demo = corrected_mean(
+        [float(r["gpt4o_mini"] == "spam") for r in rows],
+        [float(by_id[rid]["gpt4o_mini"] == "spam") for rid in selected],
+        [float(by_id[rid]["gold_label"] == "spam") for rid in selected], 0, 1,
+    )
+    validation_demo.update({"seed": 1729, "selected_ids": selected, "reference_kind": "retrospective existing corpus labels",
+                            "known_frame_mean": sum(r == "spam" for r in reference) / len(rows)})
     return {"rows": len(rows), "reference_counts": dict(Counter(reference)), "metrics": metrics, "paired": paired,
             "unanimous_rows": len(unanimous),
             "unanimous_reference_errors": sum(r["gpt5"] != r["gold_label"] for r in unanimous),
+            "validation_illustration": validation_demo,
             "inference_scope": "Intervals and p-values illustrate assumptions; not deployment or confirmatory inference."}
 
 
@@ -148,6 +160,15 @@ def command_manual(args) -> dict:
             (output / source.name).write_bytes(source.read_bytes())
     (output / "generated_tables.tex").write_text(render_tables(results), encoding="utf-8")
     (output / "generated_prevalence.tex").write_text(render_prevalence(results), encoding="utf-8")
+    demo = results["validation_illustration"]
+    (output / "generated_validation.tex").write_text(
+        r"\begin{tabular}{lr}\toprule Quantity & Value \\\midrule" + "\n" +
+        "\n".join(f"{label} & {demo[key]:.4f}" + r" \\" for label, key in [
+            ("Full-frame prediction mean", "model_mean"), ("Reference sample mean", "reference_sample_mean"),
+            ("Residual correction", "correction"), ("Corrected estimate", "estimate"),
+            ("Estimated standard error", "standard_error"), ("Known frame reference mean", "known_frame_mean")]) +
+        "\n" + f"Conservative 95\\% interval & [{demo['interval'][0]:.4f}, {demo['interval'][1]:.4f}]" +
+        r" \\\bottomrule\end{tabular}" + "\n", encoding="utf-8")
     (output / "version.tex").write_text(r"\newcommand{\LabelingVersion}{" + __version__ + "}\n", encoding="utf-8")
     (output / "calculations.json").write_text(json.dumps(results, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     compiler = None
