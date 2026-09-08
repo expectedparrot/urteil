@@ -4,6 +4,11 @@ import re
 from importlib import resources
 
 DOCS: dict[str, dict] = {
+    "simulation": {
+        "title": "Offline Estimator Simulation Study",
+        "summary": "Compare bias, precision, interval coverage, and Monte Carlo uncertainty with known synthetic truth.",
+        "file": "simulation.md",
+    },
     "validation": {
         "title": "Human Validation, Prompt Sensitivity, and Corrected Estimates",
         "summary": "Blinded probability samples, annotation provenance, prompt variants, and finite-population inference.",

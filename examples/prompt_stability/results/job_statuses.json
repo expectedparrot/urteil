@@ -1,0 +1,218 @@
+{
+  "be384858-a5fa-4d33-ac0f-d4ad05273fc3": {
+    "status": "ok",
+    "data": {
+      "job_uuid": "be384858-a5fa-4d33-ac0f-d4ad05273fc3",
+      "results_uuid": "06975725-fb09-4c9d-ad8d-1979a18abc75",
+      "results_url": "https://www.expectedparrot.com/content/06975725-fb09-4c9d-ad8d-1979a18abc75",
+      "status": "completed",
+      "version": "1.0.8.dev1",
+      "job_json_string": null,
+      "latest_job_run_details": {
+        "interview_details": {
+          "total_interviews": 5,
+          "interviews_with_exceptions": 0,
+          "completed_interviews": 5,
+          "exception_summary": []
+        },
+        "failure_reason": null,
+        "failure_description": null,
+        "error_report_uuid": null,
+        "cost_credits": 0.0,
+        "cost_usd": 0.0,
+        "expenses": [],
+        "results_available": null
+      }
+    },
+    "warnings": []
+  },
+  "8c220e88-a36b-438f-909d-39683270bd4e": {
+    "status": "ok",
+    "data": {
+      "job_uuid": "8c220e88-a36b-438f-909d-39683270bd4e",
+      "results_uuid": "f8b4385f-8073-480d-88f8-ad2e2bf1d9fb",
+      "results_url": "https://www.expectedparrot.com/content/f8b4385f-8073-480d-88f8-ad2e2bf1d9fb",
+      "status": "completed",
+      "version": "1.0.8.dev1",
+      "job_json_string": null,
+      "latest_job_run_details": {
+        "interview_details": {
+          "total_interviews": 95,
+          "interviews_with_exceptions": 0,
+          "completed_interviews": 95,
+          "exception_summary": []
+        },
+        "failure_reason": null,
+        "failure_description": null,
+        "error_report_uuid": null,
+        "cost_credits": 0.0,
+        "cost_usd": 0.0,
+        "expenses": [],
+        "results_available": null
+      }
+    },
+    "warnings": []
+  },
+  "4c3fecf8-4e94-4068-9977-5030ee853a33": {
+    "status": "ok",
+    "data": {
+      "job_uuid": "4c3fecf8-4e94-4068-9977-5030ee853a33",
+      "results_uuid": "68d140d4-86c1-40e6-8470-e1aba6f53bf0",
+      "results_url": "https://www.expectedparrot.com/content/68d140d4-86c1-40e6-8470-e1aba6f53bf0",
+      "status": "completed",
+      "version": "1.0.8.dev1",
+      "job_json_string": null,
+      "latest_job_run_details": {
+        "interview_details": {
+          "total_interviews": 5,
+          "interviews_with_exceptions": 0,
+          "completed_interviews": 5,
+          "exception_summary": []
+        },
+        "failure_reason": null,
+        "failure_description": null,
+        "error_report_uuid": null,
+        "cost_credits": 0.0,
+        "cost_usd": 0.0,
+        "expenses": [],
+        "results_available": null
+      }
+    },
+    "warnings": []
+  },
+  "8a56d9e1-cbae-4bcd-8069-117c0688dbe8": {
+    "status": "ok",
+    "data": {
+      "job_uuid": "8a56d9e1-cbae-4bcd-8069-117c0688dbe8",
+      "results_uuid": "c0b7f949-3e02-4605-af98-67235366adaf",
+      "results_url": "https://www.expectedparrot.com/content/c0b7f949-3e02-4605-af98-67235366adaf",
+      "status": "completed",
+      "version": "1.0.8.dev1",
+      "job_json_string": null,
+      "latest_job_run_details": {
+        "interview_details": {
+          "total_interviews": 95,
+          "interviews_with_exceptions": 0,
+          "completed_interviews": 95,
+          "exception_summary": []
+        },
+        "failure_reason": null,
+        "failure_description": null,
+        "error_report_uuid": null,
+        "cost_credits": 0.3,
+        "cost_usd": 0.003,
+        "expenses": [],
+        "results_available": null
+      }
+    },
+    "warnings": []
+  },
+  "485538e1-1d40-4a92-a215-d3bc5329bc89": {
+    "status": "ok",
+    "data": {
+      "job_uuid": "485538e1-1d40-4a92-a215-d3bc5329bc89",
+      "results_uuid": "992b938b-12f7-46e0-a82b-df84cb6b5b49",
+      "results_url": "https://www.expectedparrot.com/content/992b938b-12f7-46e0-a82b-df84cb6b5b49",
+      "status": "completed",
+      "version": "1.0.8.dev1",
+      "job_json_string": null,
+      "latest_job_run_details": {
+        "interview_details": {
+          "total_interviews": 5,
+          "interviews_with_exceptions": 0,
+          "completed_interviews": 5,
+          "exception_summary": []
+        },
+        "failure_reason": null,
+        "failure_description": null,
+        "error_report_uuid": null,
+        "cost_credits": 0.0,
+        "cost_usd": 0.0,
+        "expenses": [],
+        "results_available": null
+      }
+    },
+    "warnings": []
+  },
+  "874e5e05-6c0e-45d4-9e37-2840b4d0fb1c": {
+    "status": "ok",
+    "data": {
+      "job_uuid": "874e5e05-6c0e-45d4-9e37-2840b4d0fb1c",
+      "results_uuid": "bf67366f-dae4-41f9-baff-0f2dc61d86c0",
+      "results_url": "https://www.expectedparrot.com/content/bf67366f-dae4-41f9-baff-0f2dc61d86c0",
+      "status": "completed",
+      "version": "1.0.8.dev1",
+      "job_json_string": null,
+      "latest_job_run_details": {
+        "interview_details": {
+          "total_interviews": 95,
+          "interviews_with_exceptions": 0,
+          "completed_interviews": 95,
+          "exception_summary": []
+        },
+        "failure_reason": null,
+        "failure_description": null,
+        "error_report_uuid": null,
+        "cost_credits": 0.28,
+        "cost_usd": 0.0028000000000000004,
+        "expenses": [],
+        "results_available": null
+      }
+    },
+    "warnings": []
+  },
+  "13c51ef5-7025-4480-86e0-0017d665e8ad": {
+    "status": "ok",
+    "data": {
+      "job_uuid": "13c51ef5-7025-4480-86e0-0017d665e8ad",
+      "results_uuid": "310e4df8-f204-4d1a-ba7c-4a68e83bde69",
+      "results_url": "https://www.expectedparrot.com/content/310e4df8-f204-4d1a-ba7c-4a68e83bde69",
+      "status": "completed",
+      "version": "1.0.8.dev1",
+      "job_json_string": null,
+      "latest_job_run_details": {
+        "interview_details": {
+          "total_interviews": 5,
+          "interviews_with_exceptions": 0,
+          "completed_interviews": 5,
+          "exception_summary": []
+        },
+        "failure_reason": null,
+        "failure_description": null,
+        "error_report_uuid": null,
+        "cost_credits": 0.0,
+        "cost_usd": 0.0,
+        "expenses": [],
+        "results_available": null
+      }
+    },
+    "warnings": []
+  },
+  "c4a5b86e-2c5e-41b6-b034-11fe3dea362c": {
+    "status": "ok",
+    "data": {
+      "job_uuid": "c4a5b86e-2c5e-41b6-b034-11fe3dea362c",
+      "results_uuid": "394b70a5-833a-4abe-b0a4-7530877ea4fe",
+      "results_url": "https://www.expectedparrot.com/content/394b70a5-833a-4abe-b0a4-7530877ea4fe",
+      "status": "completed",
+      "version": "1.0.8.dev1",
+      "job_json_string": null,
+      "latest_job_run_details": {
+        "interview_details": {
+          "total_interviews": 95,
+          "interviews_with_exceptions": 0,
+          "completed_interviews": 95,
+          "exception_summary": []
+        },
+        "failure_reason": null,
+        "failure_description": null,
+        "error_report_uuid": null,
+        "cost_credits": 0.32,
+        "cost_usd": 0.0032,
+        "expenses": [],
+        "results_available": null
+      }
+    },
+    "warnings": []
+  }
+}

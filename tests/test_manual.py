@@ -28,6 +28,14 @@ def test_manual_build_recomputes_saved_labels_offline(tmp_path, capsys):
     assert demo["known_frame_mean"] == .5
     assert (output / "generated_validation.tex").is_file()
     assert (output / "05-research.tex").is_file()
+    studies = calculations["research_studies"]
+    assert len(studies["simulation"]["summary"]) == 126
+    rare = next(s for s in studies["simulation"]["design"]["scenarios"] if s["name"] == "rare_false_positives")
+    assert rare["accuracy"] == .919 and rare["model_mean"] == .121
+    assert studies["prompt"]["rows"] == 100
+    assert len(studies["prompt"]["scores"]) == 4
+    assert (output / "generated_simulation_plots.tex").is_file()
+    assert (output / "generated_prompt_tables.tex").is_file()
     assert not (tmp_path / ".labeling").exists()
     assert (output / "generated_prevalence.tex").is_file()
     manifest = json.loads((output / "build-manifest.json").read_text())

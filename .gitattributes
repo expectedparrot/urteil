@@ -1,2 +1,6 @@
 # Preserve the byte-hashed CSV snapshot, including its standard CRLF row endings.
 labeling/manual_content/*.csv -text whitespace=cr-at-eol
+examples/prompt_stability/results/*.csv -text whitespace=cr-at-eol
+examples/simulation_study/results/*.csv -text whitespace=cr-at-eol
+# Matplotlib emits trailing spaces in SVG path coordinates.
+examples/simulation_study/figures/*.svg whitespace=-blank-at-eol

@@ -18,6 +18,7 @@ from pathlib import Path
 from . import __version__
 from .core import LabelingError
 from .inference import corrected_mean
+from .manual_research import prompt_tables, research_results, simulation_plots, simulation_tables
 from .metrics import classification_scores
 
 SOURCES = {"keywords": "Keywords", "gpt4o_mini": "GPT-4o mini", "gpt41": "GPT-4.1", "gpt5": "GPT-5"}
@@ -154,12 +155,15 @@ def command_manual(args) -> dict:
     if hashlib.sha256(csv_bytes).hexdigest() != provenance["labels_sha256"]:
         raise LabelingError("manual_data_mismatch", "Packaged worked-example labels do not match their provenance hash.")
     results = worked_results(csv_text, provenance)
+    results["research_studies"] = research_results(package)
     output.mkdir(parents=True, exist_ok=False)
     for source in package.iterdir():
         if source.name.endswith((".tex", ".csv", ".json")):
             (output / source.name).write_bytes(source.read_bytes())
     (output / "generated_tables.tex").write_text(render_tables(results), encoding="utf-8")
     (output / "generated_prevalence.tex").write_text(render_prevalence(results), encoding="utf-8")
+    for name, renderer in [("simulation_tables", simulation_tables), ("simulation_plots", simulation_plots), ("prompt_tables", prompt_tables)]:
+        (output / f"generated_{name}.tex").write_text(renderer(results["research_studies"]), encoding="utf-8")
     demo = results["validation_illustration"]
     (output / "generated_validation.tex").write_text(
         r"\begin{tabular}{lr}\toprule Quantity & Value \\\midrule" + "\n" +
@@ -185,7 +189,10 @@ def command_manual(args) -> dict:
                 raise LabelingError("manual_pdf_failed", "TeX compilation failed; inspect compiler-output.txt in the output directory.",
                                     hint="Install the LaTeX packages listed by `labeling docs show manual`.")
     manifest = {"labeling_version": __version__, "python_version": platform.python_version(), "compiler": compiler,
-                "model_execution": False, "input_kind": provenance["source_kind"],
+                "model_execution": False, "input_kind": "observed_labels_and_synthetic_simulation",
+                "study_input_kinds": {"sms_comparison": provenance["source_kind"],
+                                      "prompt_stability": "observed_labels_from_completed_runs",
+                                      "simulation": "synthetic_finite_populations"},
                 "files": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(output.iterdir()) if p.is_file()}}
     (output / "build-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return {"ok": True, "command": "docs manual", "created": [str(output)],

@@ -1,0 +1,93 @@
+{
+  "confidence": 0.95,
+  "methods": {
+    "frame_design": "Exact class/error counts rounded to nearest integer; frame identities randomized once per scenario.",
+    "intervals": "95% by default. Hoeffding bounds for binary references or bounded residuals; normal intervals are approximations.",
+    "limits": "Synthetic reference labels are known truth by construction. This study does not validate human judgment or deployment performance.",
+    "missing_intervals": "Zero-variance noncensus normal intervals are unavailable. Coverage is conditional on availability; report both.",
+    "model_only": "No reference correction and no confidence interval; repeated draws do not make a fixed model estimate unbiased.",
+    "monte_carlo": "Bias MCSE is sample SD of errors / sqrt(R). Coverage MCSE uses only available intervals. Zero estimated MCSE is not proof of exact coverage.",
+    "paired_comparison": "Human-only and corrected methods use the same selected IDs in every replicate.",
+    "target": "Fixed synthetic finite populations; variation comes from repeated SRS validation draws."
+  },
+  "population_size": 1000,
+  "replicates": 1000,
+  "sample_sizes": [
+    10,
+    25,
+    50,
+    100,
+    250,
+    500,
+    1000
+  ],
+  "scenarios": [
+    {
+      "accuracy": 0.95,
+      "false_positive_rate": 0.05,
+      "model_mean": 0.5,
+      "name": "balanced_good",
+      "prevalence": 0.5,
+      "realized_prevalence": 0.5,
+      "reference_variance": 0.2502502502502503,
+      "residual_variance": 0.05005005005005005,
+      "sensitivity": 0.95
+    },
+    {
+      "accuracy": 0.91,
+      "false_positive_rate": 0.16,
+      "model_mean": 0.57,
+      "name": "balanced_false_positives",
+      "prevalence": 0.5,
+      "realized_prevalence": 0.5,
+      "reference_variance": 0.2502502502502503,
+      "residual_variance": 0.08518518518518518,
+      "sensitivity": 0.98
+    },
+    {
+      "accuracy": 0.84,
+      "false_positive_rate": 0.02,
+      "model_mean": 0.36,
+      "name": "balanced_false_negatives",
+      "prevalence": 0.5,
+      "realized_prevalence": 0.5,
+      "reference_variance": 0.2502502502502503,
+      "residual_variance": 0.14054054054054055,
+      "sensitivity": 0.7
+    },
+    {
+      "accuracy": 0.919,
+      "false_positive_rate": 0.08,
+      "model_mean": 0.121,
+      "name": "rare_false_positives",
+      "prevalence": 0.05,
+      "realized_prevalence": 0.05,
+      "reference_variance": 0.047547547547547545,
+      "residual_variance": 0.07603503503503503,
+      "sensitivity": 0.9
+    },
+    {
+      "accuracy": 0.5,
+      "false_positive_rate": 0.5,
+      "model_mean": 0.5,
+      "name": "uninformative",
+      "prevalence": 0.5,
+      "realized_prevalence": 0.5,
+      "reference_variance": 0.2502502502502503,
+      "residual_variance": 0.5005005005005005,
+      "sensitivity": 0.5
+    },
+    {
+      "accuracy": 1.0,
+      "false_positive_rate": 0.0,
+      "model_mean": 0.5,
+      "name": "perfect",
+      "prevalence": 0.5,
+      "realized_prevalence": 0.5,
+      "reference_variance": 0.2502502502502503,
+      "residual_variance": 0.0,
+      "sensitivity": 1.0
+    }
+  ],
+  "seed": 1729
+}

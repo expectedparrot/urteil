@@ -30,11 +30,13 @@ The CLI is available as either `labeling` or `python -m labeling`.
 
 Read the [worked HTML tutorial](https://expectedparrot.github.io/labeling/) for an end-to-end labeling project and the explicit `Jobs.ep` → `ep run` → `Results.ep` handoff.
 
-Read the [expanded mathematical PDF manual](docs/manual-research.pdf), *From Messages to
+Read the [expanded mathematical PDF manual](docs/manual-studies.pdf), *From Messages to
 Measurements*, for measurement definitions, classification metrics, coverage,
 sampling, correlated raters, paired comparisons, and error costs. New chapters
 cover the LLM annotation literature, blinded human validation, prompt sensitivity,
 and corrected prevalence and mean estimates with uncertainty. It includes
+an executed four-prompt experiment and an offline simulation study of bias,
+precision, and interval coverage, alongside
 the completed 100-message comparison (91% GPT-4o mini, 95% GPT-4.1, 98% GPT-5)
 and explains why that small public sample does not establish deployment accuracy.
 Build the packaged sources and recompute its tables offline:
@@ -59,6 +61,12 @@ preserves declared annotation provenance. `metrics stability` compares saved
 prompt variants; `estimate prevalence` and `estimate mean` correct finite-dataset
 estimates using complete independent human validation. These commands run offline
 and feed their evidence into `labeling report context`.
+
+For verified recorded sources, `metrics stability --sources a,b` derives prompt
+and model controls from archived jobs and results, including reused pilots.
+`labeling simulate --output-dir study` compares estimators against known synthetic
+truth without model calls. See the [prompt study](examples/prompt_stability/README.md)
+and [simulation study](examples/simulation_study/README.md) for results and replay instructions.
 
 ## Give this to your coding agent
 

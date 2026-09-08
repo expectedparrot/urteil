@@ -1,0 +1,11 @@
+{
+  "files": {
+    "design.json": "4189a33b8223e32c3a5f32771c10372bb61980d7e8e59727fc6335f4f912fe1c",
+    "frames.csv": "8ba5cd8a553415beda2df71ad1b9f1b69a0bfbda57ca1d69b0162d02a6f8b0b0",
+    "summary.csv": "092ff613516ec42a460837c44174d6aeeb022271fc4875707a8f9a64cf02b313"
+  },
+  "inference_source_sha256": "18fb0cefb553cdc670fd3235c1f29529d87125dfb2b8a9ec06180ad5136d5676",
+  "model_execution": false,
+  "python_version": "3.11.0",
+  "simulation_source_sha256": "ce8995c67400efaee486996da979c2a8afaa1910e9133fb02f7f4e93cfa88ba9"
+}

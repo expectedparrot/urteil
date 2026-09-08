@@ -10,6 +10,7 @@ from .core import (
     append_event,
     labeling_dir,
     now_id,
+    parse_csv_list,
     project_root,
     read_json,
     rel,
@@ -19,16 +20,25 @@ from .core import (
     write_json,
 )
 from .sources import label_source_catalog, labels_for_source, load_all_normalized_labels
+from .variant_provenance import resolve_variants
 
 
 def command_stability(args) -> dict:
     root = project_root()
-    design_path = root / args.variants
-    if not design_path.is_file():
-        raise LabelingError("missing_variants", "Provide a JSON list of prompt variants; see docs show validation.")
-    design = read_json(design_path)
+    if args.sources:
+        design = [{"source": source} for source in parse_csv_list(args.sources)]
+    else:
+        design_path = root / args.variants
+        if not design_path.is_file():
+            raise LabelingError("missing_variants", "Provide a JSON list of prompt variants; see docs show validation.")
+        design = read_json(design_path)
     if not isinstance(design, list) or len(design) < 2:
         raise LabelingError("invalid_variants", "Provide at least two variants with source, prompt, model, and options.")
+    if any(not isinstance(v, dict) or not isinstance(v.get("source"), str) or not v["source"].strip() for v in design):
+        raise LabelingError("invalid_variants", "Every variant needs a nonblank source ID.")
+    if len({v["source"] for v in design}) != len(design):
+        raise LabelingError("duplicate_variant_source", "Each prompt variant must use a distinct source.")
+    design, provenance_warnings = resolve_variants(root, design, args.question, bool(args.sources))
     for variant in design:
         if (not isinstance(variant, dict) or any(not isinstance(variant.get(k), str) or not variant[k].strip()
                                                 for k in ("source", "prompt", "model"))
@@ -70,7 +80,8 @@ def command_stability(args) -> dict:
                  "agreement": sum(mapped[a][key] == mapped[b][key] for key in common) / len(common)}
                 for a, b in combinations(sources, 2)]
     warnings = ["Descriptive agreement is not accuracy. These diagnostics are not the published Prompt Stability Score (PSS).",
-                "Variant descriptions are caller-declared; hold model settings, item text, and label meanings fixed and verify recorded job provenance."]
+                "Semantic equivalence of prompt wording requires substantive review, even when archived controls are verified.",
+                *provenance_warnings]
     if len(common) != len(union):
         warnings.append("Summary scores use only complete rows; missing variants can make this subset unrepresentative.")
     summary = {"kind": "prompt_stability", "question": args.question, "sources": sources,
@@ -81,6 +92,8 @@ def command_stability(args) -> dict:
                "mean_variation_ratio": sum(i["variation_ratio"] for i in complete_items) / len(common),
                "mean_pairwise_agreement": sum(i["pairwise_agreement"] for i in complete_items) / len(common),
                "pairwise": pairwise, "warnings": warnings,
+               "verification": {v["source"]: v["verification"] for v in design},
+               "variant_metadata": [{k: value for k, value in v.items() if k != "scenarios_sha256"} for v in design],
                "source_provenance": [s for s in label_source_catalog(root, labels) if s["id"] in sources]}
     path = unique_path(labeling_dir(root) / "comparisons" / f"stability_{now_id()}")
     path.mkdir(parents=True, exist_ok=False)

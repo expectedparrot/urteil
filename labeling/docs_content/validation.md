@@ -129,7 +129,21 @@ each revision into a new job directory, inspect a small sample, plan with
 `labeling plan`, execute only through `ep` after cost approval, and record each
 returned source. Preserve the job/spec/plan records for every variant.
 
-Write `variants.json` describing the recorded sources, for example:
+For sources recorded against originating plans, derive the controls directly:
+
+```bash
+labeling metrics stability --question topic --sources wording_a,wording_b
+```
+
+This verifies archived job, plan, result, and normalized-label hashes; reconstructs
+answers from results; follows reused approved pilots; and compares the actual
+model parameters, agent, iteration, survey controls, and per-item scenario hashes.
+Only the selected question's wording and answer order may differ. Metadata comes
+from saved artifacts, so changing the working spec does not change a historical
+comparison. Provider aliases are checked as recorded; this cannot prove an
+unchanged provider backend or semantic equivalence of prompts.
+
+For imported sources without verified plans, write `variants.json`, for example:
 
 ```json
 [
@@ -144,8 +158,10 @@ labeling next
 labeling report context
 ```
 
-The variant descriptions are caller-declared metadata. Inspect their recorded
-jobs to verify them; the CLI does not establish semantic equivalence. It rejects
+Imported variant descriptions remain caller-declared metadata. When a source has
+verified job provenance, `--variants` checks supplied fields against that evidence
+and derives omitted fields. Contradictory declarations or broken archived artifacts
+fail rather than silently falling back to declarations. The CLI rejects
 duplicate sources, identical variants, differing declared models, differing label
 vocabularies, and labels outside those vocabularies. Wording and option-order
 effects should be varied separately if you want to attribute their effects.
@@ -165,3 +181,16 @@ prompt comparison.
 Both prompt comparisons and estimates appear in `labeling next` and the bounded
 `labeling report context` handoff. Full per-item data remain in the archived
 artifacts; the report agent owns the final presentation.
+
+## 5. Stress-test estimation without model costs
+
+```bash
+labeling simulate --output-dir simulation-study --replicates 1000
+```
+
+This runs a fixed-frame Monte Carlo study comparing model-only, human-only, and
+corrected estimates across six error patterns and seven sample sizes. Outputs
+include the synthetic frames, design, bias and RMSE summaries, confidence-interval
+coverage, interval availability, Monte Carlo standard errors, and provenance
+hashes. The output directory must be new. See `labeling docs show simulation` for
+design details and interpretation.

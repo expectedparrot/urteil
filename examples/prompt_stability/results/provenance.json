@@ -1,0 +1,927 @@
+{
+  "source_kind": "observed_outputs_with_explicit_cache_accounting",
+  "design": {
+    "description": "Controlled SMS prompt sensitivity: wording and option order, with one model and identical items.",
+    "model": {
+      "service": "openai",
+      "name": "gpt-4o-mini",
+      "temperature": 0
+    },
+    "question": "spam",
+    "fields": [
+      "text"
+    ],
+    "pilot_size": 5,
+    "seed": 1729,
+    "population_size": 100,
+    "dataset_sha256": "042a4e0982a3c33b0e662154e359c5b2140c55051a11a347f3f282726a470a6f",
+    "cache_policy": "Default ep cache behavior; cache reuse is reported and not treated as independent replication.",
+    "variants": [
+      {
+        "source": "prompt_original",
+        "prompt": "Is this SMS unsolicited promotional spam or a legitimate personal/service message (ham)?",
+        "options": [
+          "ham",
+          "spam"
+        ],
+        "factor": "baseline"
+      },
+      {
+        "source": "prompt_reworded",
+        "prompt": "Does this SMS belong to spam (unsolicited promotional messages) or ham (legitimate personal or service messages)?",
+        "options": [
+          "ham",
+          "spam"
+        ],
+        "factor": "wording"
+      },
+      {
+        "source": "prompt_directive",
+        "prompt": "Classify this SMS as spam if it is an unsolicited promotional message, or ham if it is a legitimate personal or service message.",
+        "options": [
+          "ham",
+          "spam"
+        ],
+        "factor": "wording"
+      },
+      {
+        "source": "prompt_reversed",
+        "prompt": "Is this SMS unsolicited promotional spam or a legitimate personal/service message (ham)?",
+        "options": [
+          "spam",
+          "ham"
+        ],
+        "factor": "option_order"
+      }
+    ]
+  },
+  "labels_sha256": "83eeec794001497541c23200905eecabfba4a222e2c06c86d46dd6fb611a96a5",
+  "classification": {
+    "prompt_original": {
+      "accuracy": 0.91,
+      "averages": {
+        "macro": {
+          "defined_classes": {
+            "f1": 2,
+            "precision": 2,
+            "recall": 2
+          },
+          "f1": 0.9095568284594513,
+          "included_support": {
+            "f1": 100,
+            "precision": 100,
+            "recall": 100
+          },
+          "precision": 0.9181966544267646,
+          "recall": 0.9099999999999999,
+          "support": 100
+        },
+        "micro": {
+          "f1": 0.91,
+          "precision": 0.91,
+          "recall": 0.91,
+          "support": 100
+        },
+        "weighted": {
+          "defined_classes": {
+            "f1": 2,
+            "precision": 2,
+            "recall": 2
+          },
+          "f1": 0.9095568284594512,
+          "included_support": {
+            "f1": 100,
+            "precision": 100,
+            "recall": 100
+          },
+          "precision": 0.9181966544267646,
+          "recall": 0.91,
+          "support": 100
+        }
+      },
+      "averaging_policy": "Null scores are excluded per metric; weighted averages use reference support of included classes. Numeric replacements are included.",
+      "candidate": "prompt_original",
+      "classes": [
+        "ham",
+        "spam"
+      ],
+      "coverage": {
+        "candidate_coverage": 1.0,
+        "candidate_labels": 100,
+        "candidate_only": 0,
+        "compared_labels": 100,
+        "reference_coverage": 1.0,
+        "reference_labels": 100,
+        "reference_only": 0
+      },
+      "f1": 0.9158878504672897,
+      "n": 100,
+      "per_class": [
+        {
+          "f1": 0.9032258064516129,
+          "fn": 8,
+          "fp": 1,
+          "label": "ham",
+          "precision": 0.9767441860465116,
+          "predicted_support": 43,
+          "recall": 0.84,
+          "support": 50,
+          "tn": 49,
+          "tp": 42,
+          "undefined_metrics": []
+        },
+        {
+          "f1": 0.9158878504672897,
+          "fn": 1,
+          "fp": 8,
+          "label": "spam",
+          "precision": 0.8596491228070176,
+          "predicted_support": 57,
+          "recall": 0.98,
+          "support": 50,
+          "tn": 42,
+          "tp": 49,
+          "undefined_metrics": []
+        }
+      ],
+      "positive_label": "spam",
+      "positive_label_scores": {
+        "f1": 0.9158878504672897,
+        "fn": 1,
+        "fp": 8,
+        "label": "spam",
+        "precision": 0.8596491228070176,
+        "predicted_support": 57,
+        "recall": 0.98,
+        "support": 50,
+        "tn": 42,
+        "tp": 49,
+        "undefined_metrics": []
+      },
+      "precision": 0.8596491228070176,
+      "question": "spam",
+      "recall": 0.98,
+      "reference": "human_gold",
+      "warnings": [],
+      "zero_division": "null"
+    },
+    "prompt_reworded": {
+      "accuracy": 0.94,
+      "averages": {
+        "macro": {
+          "defined_classes": {
+            "f1": 2,
+            "precision": 2,
+            "recall": 2
+          },
+          "f1": 0.9399038461538461,
+          "included_support": {
+            "f1": 100,
+            "precision": 100,
+            "recall": 100
+          },
+          "precision": 0.9428341384863124,
+          "recall": 0.94,
+          "support": 100
+        },
+        "micro": {
+          "f1": 0.94,
+          "precision": 0.94,
+          "recall": 0.94,
+          "support": 100
+        },
+        "weighted": {
+          "defined_classes": {
+            "f1": 2,
+            "precision": 2,
+            "recall": 2
+          },
+          "f1": 0.9399038461538461,
+          "included_support": {
+            "f1": 100,
+            "precision": 100,
+            "recall": 100
+          },
+          "precision": 0.9428341384863124,
+          "recall": 0.94,
+          "support": 100
+        }
+      },
+      "averaging_policy": "Null scores are excluded per metric; weighted averages use reference support of included classes. Numeric replacements are included.",
+      "candidate": "prompt_reworded",
+      "classes": [
+        "ham",
+        "spam"
+      ],
+      "coverage": {
+        "candidate_coverage": 1.0,
+        "candidate_labels": 100,
+        "candidate_only": 0,
+        "compared_labels": 100,
+        "reference_coverage": 1.0,
+        "reference_labels": 100,
+        "reference_only": 0
+      },
+      "f1": 0.9423076923076923,
+      "n": 100,
+      "per_class": [
+        {
+          "f1": 0.9375,
+          "fn": 5,
+          "fp": 1,
+          "label": "ham",
+          "precision": 0.9782608695652174,
+          "predicted_support": 46,
+          "recall": 0.9,
+          "support": 50,
+          "tn": 49,
+          "tp": 45,
+          "undefined_metrics": []
+        },
+        {
+          "f1": 0.9423076923076923,
+          "fn": 1,
+          "fp": 5,
+          "label": "spam",
+          "precision": 0.9074074074074074,
+          "predicted_support": 54,
+          "recall": 0.98,
+          "support": 50,
+          "tn": 45,
+          "tp": 49,
+          "undefined_metrics": []
+        }
+      ],
+      "positive_label": "spam",
+      "positive_label_scores": {
+        "f1": 0.9423076923076923,
+        "fn": 1,
+        "fp": 5,
+        "label": "spam",
+        "precision": 0.9074074074074074,
+        "predicted_support": 54,
+        "recall": 0.98,
+        "support": 50,
+        "tn": 45,
+        "tp": 49,
+        "undefined_metrics": []
+      },
+      "precision": 0.9074074074074074,
+      "question": "spam",
+      "recall": 0.98,
+      "reference": "human_gold",
+      "warnings": [],
+      "zero_division": "null"
+    },
+    "prompt_directive": {
+      "accuracy": 0.92,
+      "averages": {
+        "macro": {
+          "defined_classes": {
+            "f1": 2,
+            "precision": 2,
+            "recall": 2
+          },
+          "f1": 0.9199679871948779,
+          "included_support": {
+            "f1": 100,
+            "precision": 100,
+            "recall": 100
+          },
+          "precision": 0.9206730769230769,
+          "recall": 0.9199999999999999,
+          "support": 100
+        },
+        "micro": {
+          "f1": 0.92,
+          "precision": 0.92,
+          "recall": 0.92,
+          "support": 100
+        },
+        "weighted": {
+          "defined_classes": {
+            "f1": 2,
+            "precision": 2,
+            "recall": 2
+          },
+          "f1": 0.919967987194878,
+          "included_support": {
+            "f1": 100,
+            "precision": 100,
+            "recall": 100
+          },
+          "precision": 0.920673076923077,
+          "recall": 0.92,
+          "support": 100
+        }
+      },
+      "averaging_policy": "Null scores are excluded per metric; weighted averages use reference support of included classes. Numeric replacements are included.",
+      "candidate": "prompt_directive",
+      "classes": [
+        "ham",
+        "spam"
+      ],
+      "coverage": {
+        "candidate_coverage": 1.0,
+        "candidate_labels": 100,
+        "candidate_only": 0,
+        "compared_labels": 100,
+        "reference_coverage": 1.0,
+        "reference_labels": 100,
+        "reference_only": 0
+      },
+      "f1": 0.9215686274509803,
+      "n": 100,
+      "per_class": [
+        {
+          "f1": 0.9183673469387755,
+          "fn": 5,
+          "fp": 3,
+          "label": "ham",
+          "precision": 0.9375,
+          "predicted_support": 48,
+          "recall": 0.9,
+          "support": 50,
+          "tn": 47,
+          "tp": 45,
+          "undefined_metrics": []
+        },
+        {
+          "f1": 0.9215686274509803,
+          "fn": 3,
+          "fp": 5,
+          "label": "spam",
+          "precision": 0.9038461538461539,
+          "predicted_support": 52,
+          "recall": 0.94,
+          "support": 50,
+          "tn": 45,
+          "tp": 47,
+          "undefined_metrics": []
+        }
+      ],
+      "positive_label": "spam",
+      "positive_label_scores": {
+        "f1": 0.9215686274509803,
+        "fn": 3,
+        "fp": 5,
+        "label": "spam",
+        "precision": 0.9038461538461539,
+        "predicted_support": 52,
+        "recall": 0.94,
+        "support": 50,
+        "tn": 45,
+        "tp": 47,
+        "undefined_metrics": []
+      },
+      "precision": 0.9038461538461539,
+      "question": "spam",
+      "recall": 0.94,
+      "reference": "human_gold",
+      "warnings": [],
+      "zero_division": "null"
+    },
+    "prompt_reversed": {
+      "accuracy": 0.91,
+      "averages": {
+        "macro": {
+          "defined_classes": {
+            "f1": 2,
+            "precision": 2,
+            "recall": 2
+          },
+          "f1": 0.9095568284594513,
+          "included_support": {
+            "f1": 100,
+            "precision": 100,
+            "recall": 100
+          },
+          "precision": 0.9181966544267646,
+          "recall": 0.9099999999999999,
+          "support": 100
+        },
+        "micro": {
+          "f1": 0.91,
+          "precision": 0.91,
+          "recall": 0.91,
+          "support": 100
+        },
+        "weighted": {
+          "defined_classes": {
+            "f1": 2,
+            "precision": 2,
+            "recall": 2
+          },
+          "f1": 0.9095568284594512,
+          "included_support": {
+            "f1": 100,
+            "precision": 100,
+            "recall": 100
+          },
+          "precision": 0.9181966544267646,
+          "recall": 0.91,
+          "support": 100
+        }
+      },
+      "averaging_policy": "Null scores are excluded per metric; weighted averages use reference support of included classes. Numeric replacements are included.",
+      "candidate": "prompt_reversed",
+      "classes": [
+        "ham",
+        "spam"
+      ],
+      "coverage": {
+        "candidate_coverage": 1.0,
+        "candidate_labels": 100,
+        "candidate_only": 0,
+        "compared_labels": 100,
+        "reference_coverage": 1.0,
+        "reference_labels": 100,
+        "reference_only": 0
+      },
+      "f1": 0.9158878504672897,
+      "n": 100,
+      "per_class": [
+        {
+          "f1": 0.9032258064516129,
+          "fn": 8,
+          "fp": 1,
+          "label": "ham",
+          "precision": 0.9767441860465116,
+          "predicted_support": 43,
+          "recall": 0.84,
+          "support": 50,
+          "tn": 49,
+          "tp": 42,
+          "undefined_metrics": []
+        },
+        {
+          "f1": 0.9158878504672897,
+          "fn": 1,
+          "fp": 8,
+          "label": "spam",
+          "precision": 0.8596491228070176,
+          "predicted_support": 57,
+          "recall": 0.98,
+          "support": 50,
+          "tn": 42,
+          "tp": 49,
+          "undefined_metrics": []
+        }
+      ],
+      "positive_label": "spam",
+      "positive_label_scores": {
+        "f1": 0.9158878504672897,
+        "fn": 1,
+        "fp": 8,
+        "label": "spam",
+        "precision": 0.8596491228070176,
+        "predicted_support": 57,
+        "recall": 0.98,
+        "support": 50,
+        "tn": 42,
+        "tp": 49,
+        "undefined_metrics": []
+      },
+      "precision": 0.8596491228070176,
+      "question": "spam",
+      "recall": 0.98,
+      "reference": "human_gold",
+      "warnings": [],
+      "zero_division": "null"
+    }
+  },
+  "stability": {
+    "coverage": {
+      "complete_rows": 100,
+      "incomplete_rows": 0,
+      "per_source": {
+        "prompt_directive": 100,
+        "prompt_original": 100,
+        "prompt_reversed": 100,
+        "prompt_reworded": 100
+      },
+      "union_rows": 100
+    },
+    "kind": "prompt_stability",
+    "mean_pairwise_agreement": 0.9666666666666666,
+    "mean_variation_ratio": 0.02,
+    "n": 100,
+    "pairwise": [
+      {
+        "a": "prompt_original",
+        "agreement": 0.97,
+        "b": "prompt_reworded",
+        "n": 100
+      },
+      {
+        "a": "prompt_original",
+        "agreement": 0.95,
+        "b": "prompt_directive",
+        "n": 100
+      },
+      {
+        "a": "prompt_original",
+        "agreement": 0.98,
+        "b": "prompt_reversed",
+        "n": 100
+      },
+      {
+        "a": "prompt_reworded",
+        "agreement": 0.98,
+        "b": "prompt_directive",
+        "n": 100
+      },
+      {
+        "a": "prompt_reworded",
+        "agreement": 0.97,
+        "b": "prompt_reversed",
+        "n": 100
+      },
+      {
+        "a": "prompt_directive",
+        "agreement": 0.95,
+        "b": "prompt_reversed",
+        "n": 100
+      }
+    ],
+    "question": "spam",
+    "source_provenance": [
+      {
+        "annotation_modes": [
+          "unspecified"
+        ],
+        "id": "prompt_directive",
+        "labels": 100,
+        "question_coverage": {
+          "spam": 100
+        },
+        "questions": [
+          "spam"
+        ],
+        "rows": 100,
+        "run_ids": [
+          "run_20260908T153048Z_sample",
+          "run_20260908T153538Z_full"
+        ],
+        "source_files": [
+          ".labeling/runs/run_20260908T153048Z_sample/results.plan_20260908T152746Z_sample.ep",
+          ".labeling/runs/run_20260908T153538Z_full/results.plan_20260908T153101Z_full.ep"
+        ],
+        "validation_samples": []
+      },
+      {
+        "annotation_modes": [
+          "unspecified"
+        ],
+        "id": "prompt_original",
+        "labels": 100,
+        "question_coverage": {
+          "spam": 100
+        },
+        "questions": [
+          "spam"
+        ],
+        "rows": 100,
+        "run_ids": [
+          "run_20260908T151655Z_sample",
+          "run_20260908T152005Z_full"
+        ],
+        "source_files": [
+          ".labeling/runs/run_20260908T151655Z_sample/results.plan_20260908T151319Z_sample.ep",
+          ".labeling/runs/run_20260908T152005Z_full/results.plan_20260908T151710Z_full.ep"
+        ],
+        "validation_samples": []
+      },
+      {
+        "annotation_modes": [
+          "unspecified"
+        ],
+        "id": "prompt_reversed",
+        "labels": 100,
+        "question_coverage": {
+          "spam": 100
+        },
+        "questions": [
+          "spam"
+        ],
+        "rows": 100,
+        "run_ids": [
+          "run_20260908T153831Z_sample",
+          "run_20260908T154020Z_full"
+        ],
+        "source_files": [
+          ".labeling/runs/run_20260908T153831Z_sample/results.plan_20260908T153617Z_sample.ep",
+          ".labeling/runs/run_20260908T154020Z_full/results.plan_20260908T153844Z_full.ep"
+        ],
+        "validation_samples": []
+      },
+      {
+        "annotation_modes": [
+          "unspecified"
+        ],
+        "id": "prompt_reworded",
+        "labels": 100,
+        "question_coverage": {
+          "spam": 100
+        },
+        "questions": [
+          "spam"
+        ],
+        "rows": 100,
+        "run_ids": [
+          "run_20260908T152419Z_sample",
+          "run_20260908T152650Z_full"
+        ],
+        "source_files": [
+          ".labeling/runs/run_20260908T152419Z_sample/results.plan_20260908T152007Z_sample.ep",
+          ".labeling/runs/run_20260908T152650Z_full/results.plan_20260908T152439Z_full.ep"
+        ],
+        "validation_samples": []
+      }
+    ],
+    "sources": [
+      "prompt_original",
+      "prompt_reworded",
+      "prompt_directive",
+      "prompt_reversed"
+    ],
+    "unanimity": 0.94,
+    "variant_metadata": [
+      {
+        "ancestry": [
+          {
+            "jobs_sha256": "f4d377a8ca89f47e0f2c558b99be7f437d2e8ee0b3aced04509090605987bfdc",
+            "manifest_sha256": "261d35f50ece5e95e15523f51cfbd53092b3eba286a0dfd43096408d55f8e411",
+            "normalized_sha256": "77311cc31b5434cec35cb0a513d685827a0570b43a27cc7a6a2b664426809fdb",
+            "plan": ".labeling/plans/plan_20260908T151710Z_full.json",
+            "plan_sha256": "b2cd19bbb3ba5377d9d2b207e781e5dbfd1990486f69caed0acec07eebcfd7b1",
+            "results_sha256": "de9652267f08bdab8102709c50ec03db4e0b89969f26ee3276d994f97e18f3da",
+            "run": ".labeling/runs/run_20260908T152005Z_full",
+            "spec_sha256": "d58c22a6a0b46d15315e8e23e8e5dd614fa112bc35ffede6d45934fd8a45d938"
+          },
+          {
+            "jobs_sha256": "c111aa410022d81626be9219ad882bd926686b2557660aded797ff047914ad5d",
+            "manifest_sha256": "9730a7f439cacbdc5eef55c2f7b2d8d6cb14243a0f7980494350794a2bb1d998",
+            "normalized_sha256": "280036faec18c7d147e30073d2daad8979f08dab3a26b58275c371e8ceeb190c",
+            "plan": ".labeling/plans/plan_20260908T151319Z_sample.json",
+            "plan_sha256": "d833c6bbb4089970750bb7904982e06b4178cb70cb2d10e8634aa7f805f50cfd",
+            "results_sha256": "e3a7f8da5e2c4ead8b49a526156bb867289ee926cd7b1e39a6e001d07394092c",
+            "run": ".labeling/runs/run_20260908T151655Z_sample",
+            "spec_sha256": "d58c22a6a0b46d15315e8e23e8e5dd614fa112bc35ffede6d45934fd8a45d938"
+          }
+        ],
+        "fields": [
+          "text"
+        ],
+        "model": "gpt-4o-mini",
+        "model_parameters": {
+          "frequency_penalty": 0,
+          "logprobs": false,
+          "max_tokens": 1000,
+          "presence_penalty": 0,
+          "reasoning_effort": null,
+          "temperature": 0,
+          "top_logprobs": 3,
+          "top_p": 1
+        },
+        "options": [
+          "ham",
+          "spam"
+        ],
+        "prompt": "Is this SMS unsolicited promotional spam or a legitimate personal/service message (ham)?",
+        "question_text": "Is this SMS unsolicited promotional spam or a legitimate personal/service message (ham)?\n\ntext: {{ scenario.text }}",
+        "rater_sha256": "4e4bf6526cb9440a30e8358684f4ac07562c7e8e401ac9e36c4020a10206be13",
+        "service": "openai",
+        "source": "prompt_original",
+        "survey_controls_sha256": "f5b532acccfcab1ac6eae3c9b86bf0aa7db1ad455c81f82fd9d9cf189322242d",
+        "survey_sha256": "6bd9a6817bb9414d7381f5d6638d5067fc5619eb02782265624bec9885b8345c",
+        "verification": "archived_jobs_and_results"
+      },
+      {
+        "ancestry": [
+          {
+            "jobs_sha256": "a9ad7e8f30db9ac310520e5925ecafc8823f330c728a2241a5981d1ae917a835",
+            "manifest_sha256": "6404c3d9234af45ba12ee33565a9ebe43540c13d4ff76818a27e2504ddb14790",
+            "normalized_sha256": "b0e5d3099a52a3a2b3bbccaa389a9b4f9aae71931dac98b4aa2ebae02e8a1117",
+            "plan": ".labeling/plans/plan_20260908T152439Z_full.json",
+            "plan_sha256": "3c45930c23e307cd4a5034f566731c0af4b8fa5cd9f0d20293d3b239872902ac",
+            "results_sha256": "fc2783f35feaf8125406391f7a60bf5a4ec6dae8e3fb85ccc116f6e135eabd61",
+            "run": ".labeling/runs/run_20260908T152650Z_full",
+            "spec_sha256": "a8d382f37b7e1c6c7b1cbbb7627c5766020c0eb278e10b234368e32f7e8ee51a"
+          },
+          {
+            "jobs_sha256": "0cc0750d3514f86747bb6f48e04305a18d3d3bd9f5d4a98069f4c936f6073b51",
+            "manifest_sha256": "664b2dab34a8295830fa85a273539e302fc59f12b5fc3ddf7ab39bcc2412ee18",
+            "normalized_sha256": "71fbbbfec0317b7e2f9e6df6605264d9398440dbb7024c8628b38f1ae8a21219",
+            "plan": ".labeling/plans/plan_20260908T152007Z_sample.json",
+            "plan_sha256": "5b9cac30967a9d6f6fae002c1475abfb7aa5f76894ece3fdf816a70eea692db5",
+            "results_sha256": "bc52424b1660c1bb0952480f4629f0a02b1969844d1656cb15c7c6a4054bb3c5",
+            "run": ".labeling/runs/run_20260908T152419Z_sample",
+            "spec_sha256": "a8d382f37b7e1c6c7b1cbbb7627c5766020c0eb278e10b234368e32f7e8ee51a"
+          }
+        ],
+        "fields": [
+          "text"
+        ],
+        "model": "gpt-4o-mini",
+        "model_parameters": {
+          "frequency_penalty": 0,
+          "logprobs": false,
+          "max_tokens": 1000,
+          "presence_penalty": 0,
+          "reasoning_effort": null,
+          "temperature": 0,
+          "top_logprobs": 3,
+          "top_p": 1
+        },
+        "options": [
+          "ham",
+          "spam"
+        ],
+        "prompt": "Does this SMS belong to spam (unsolicited promotional messages) or ham (legitimate personal or service messages)?",
+        "question_text": "Does this SMS belong to spam (unsolicited promotional messages) or ham (legitimate personal or service messages)?\n\ntext: {{ scenario.text }}",
+        "rater_sha256": "4e4bf6526cb9440a30e8358684f4ac07562c7e8e401ac9e36c4020a10206be13",
+        "service": "openai",
+        "source": "prompt_reworded",
+        "survey_controls_sha256": "f5b532acccfcab1ac6eae3c9b86bf0aa7db1ad455c81f82fd9d9cf189322242d",
+        "survey_sha256": "d4d1ee231ed6c9993e526bf7731de3551779ec9d64d374f9459d8ccf9094a35c",
+        "verification": "archived_jobs_and_results"
+      },
+      {
+        "ancestry": [
+          {
+            "jobs_sha256": "5d9f4af8058b3c85d0582bbeff10857c70e22a1f013d6963efde5c356ab52cca",
+            "manifest_sha256": "097070cbd11dbc7e44987ca76f7a67a074ea42ee8c93a452b8f29faad4760659",
+            "normalized_sha256": "e664254e3eba9edb5d793369b8ef0981dc0b56d907347b8a7c753a85cca6b6a5",
+            "plan": ".labeling/plans/plan_20260908T153101Z_full.json",
+            "plan_sha256": "6e7e81ffe57ee460719ed265f896422271231d3587d5bbfe975ade9d22a0d44a",
+            "results_sha256": "c022f68b990b8be0abc729a9c2effab3a9490c48999f373a8e2ad10cf23bce27",
+            "run": ".labeling/runs/run_20260908T153538Z_full",
+            "spec_sha256": "45c9d183687ad1387e52b061d13bc1b443877d58e9e6d5e32fbe6f4a602eb9c3"
+          },
+          {
+            "jobs_sha256": "a78c1a4c759a2b033c52b2fd9f0f18d5197263f73daa280fa6a25441f7e0cb64",
+            "manifest_sha256": "529bed2e856111c720e1a02854162373bcc7de8ac338baf9cb86e59000aedde9",
+            "normalized_sha256": "f9dfdd000648c1e135d2e50f6dd5b0ccdad8580277189605ee46d24ddecf3c5f",
+            "plan": ".labeling/plans/plan_20260908T152746Z_sample.json",
+            "plan_sha256": "19f39f9932e9fdd5624f3965e26fd61fb8f015c8db48559d9bbbcfa471b1a1d5",
+            "results_sha256": "063d872b1bdde003a676b9e0b66f9e6834471a302de700a9a9b7bcfa53fc7d67",
+            "run": ".labeling/runs/run_20260908T153048Z_sample",
+            "spec_sha256": "45c9d183687ad1387e52b061d13bc1b443877d58e9e6d5e32fbe6f4a602eb9c3"
+          }
+        ],
+        "fields": [
+          "text"
+        ],
+        "model": "gpt-4o-mini",
+        "model_parameters": {
+          "frequency_penalty": 0,
+          "logprobs": false,
+          "max_tokens": 1000,
+          "presence_penalty": 0,
+          "reasoning_effort": null,
+          "temperature": 0,
+          "top_logprobs": 3,
+          "top_p": 1
+        },
+        "options": [
+          "ham",
+          "spam"
+        ],
+        "prompt": "Classify this SMS as spam if it is an unsolicited promotional message, or ham if it is a legitimate personal or service message.",
+        "question_text": "Classify this SMS as spam if it is an unsolicited promotional message, or ham if it is a legitimate personal or service message.\n\ntext: {{ scenario.text }}",
+        "rater_sha256": "4e4bf6526cb9440a30e8358684f4ac07562c7e8e401ac9e36c4020a10206be13",
+        "service": "openai",
+        "source": "prompt_directive",
+        "survey_controls_sha256": "f5b532acccfcab1ac6eae3c9b86bf0aa7db1ad455c81f82fd9d9cf189322242d",
+        "survey_sha256": "0437d01f13c7cee43f013056e67dafe15dbf776552f7d28bf6ebf25061871232",
+        "verification": "archived_jobs_and_results"
+      },
+      {
+        "ancestry": [
+          {
+            "jobs_sha256": "ffa0bff1b1da6d585d1fab13cd055f74ab9620cc34d39aa84ab83d97bdb5541a",
+            "manifest_sha256": "989132e5fe54b9f5f4c767e74d7948c3f415b246a5f8b058f9bf46345988ee39",
+            "normalized_sha256": "5480b638806017d671f5a71254a313abbdf679d9fb7b7ec5a3b4657986a9bca7",
+            "plan": ".labeling/plans/plan_20260908T153844Z_full.json",
+            "plan_sha256": "1f9d6fe842ff883067a10aee06cb299fd3e0be021a0a65ce8128cbbf4cf204de",
+            "results_sha256": "22d2d4ffa131cfd7dcccd2f6db1ebdee78bef0ba9916b4180b1993f4f6c286aa",
+            "run": ".labeling/runs/run_20260908T154020Z_full",
+            "spec_sha256": "05057092f1b58dda08d24378d86cdb95e0685b17ab601c09462913d68b586fd3"
+          },
+          {
+            "jobs_sha256": "285e47d21a51a90b5733e767c5cbcd61bc3847b65f1b22e2df7b27dcde4b0b89",
+            "manifest_sha256": "6344d5c155da8446cbbba2cde1a4c549bb1dc9db701cfdd997d92fc46669c829",
+            "normalized_sha256": "4acc53616650c8f86b92d16c2fc86cbb7fc561d808ed49100b4095a9d072bb20",
+            "plan": ".labeling/plans/plan_20260908T153617Z_sample.json",
+            "plan_sha256": "64a6df3944dbaae6060256e04a5c45ee038bd445312da2824a4fc0c1b10a5345",
+            "results_sha256": "37cb538abf7b93bf1e55356a555563001c6041003eb2dc04ad90e109dfa8e5c0",
+            "run": ".labeling/runs/run_20260908T153831Z_sample",
+            "spec_sha256": "05057092f1b58dda08d24378d86cdb95e0685b17ab601c09462913d68b586fd3"
+          }
+        ],
+        "fields": [
+          "text"
+        ],
+        "model": "gpt-4o-mini",
+        "model_parameters": {
+          "frequency_penalty": 0,
+          "logprobs": false,
+          "max_tokens": 1000,
+          "presence_penalty": 0,
+          "reasoning_effort": null,
+          "temperature": 0,
+          "top_logprobs": 3,
+          "top_p": 1
+        },
+        "options": [
+          "spam",
+          "ham"
+        ],
+        "prompt": "Is this SMS unsolicited promotional spam or a legitimate personal/service message (ham)?",
+        "question_text": "Is this SMS unsolicited promotional spam or a legitimate personal/service message (ham)?\n\ntext: {{ scenario.text }}",
+        "rater_sha256": "4e4bf6526cb9440a30e8358684f4ac07562c7e8e401ac9e36c4020a10206be13",
+        "service": "openai",
+        "source": "prompt_reversed",
+        "survey_controls_sha256": "f5b532acccfcab1ac6eae3c9b86bf0aa7db1ad455c81f82fd9d9cf189322242d",
+        "survey_sha256": "677ccda459426439f7c1ba3071551fb686b102b04edfada067a9c9c05e622d5e",
+        "verification": "archived_jobs_and_results"
+      }
+    ],
+    "verification": {
+      "prompt_directive": "archived_jobs_and_results",
+      "prompt_original": "archived_jobs_and_results",
+      "prompt_reversed": "archived_jobs_and_results",
+      "prompt_reworded": "archived_jobs_and_results"
+    },
+    "warnings": [
+      "Descriptive agreement is not accuracy. These diagnostics are not the published Prompt Stability Score (PSS).",
+      "Semantic equivalence of prompt wording requires substantive review, even when archived controls are verified."
+    ]
+  },
+  "costs": {
+    "prompt_original": {
+      "cached": 0,
+      "uncached": 0,
+      "unknown_cache_status": 100,
+      "available_token_cost_usd": null,
+      "missing_token_cost": 100,
+      "reported_cost_usd": 0.0
+    },
+    "prompt_reworded": {
+      "cached": 0,
+      "uncached": 0,
+      "unknown_cache_status": 100,
+      "available_token_cost_usd": 0.0032163,
+      "missing_token_cost": 0,
+      "reported_cost_usd": 0.003
+    },
+    "prompt_directive": {
+      "cached": 0,
+      "uncached": 0,
+      "unknown_cache_status": 100,
+      "available_token_cost_usd": 0.0030668999999999996,
+      "missing_token_cost": 0,
+      "reported_cost_usd": 0.0028000000000000004
+    },
+    "prompt_reversed": {
+      "cached": 0,
+      "uncached": 0,
+      "unknown_cache_status": 100,
+      "available_token_cost_usd": 0.0034418999999999995,
+      "missing_token_cost": 0,
+      "reported_cost_usd": 0.0032
+    }
+  },
+  "execution_jobs": {
+    "prompt_original": {
+      "pilot": "be384858-a5fa-4d33-ac0f-d4ad05273fc3",
+      "full": "8c220e88-a36b-438f-909d-39683270bd4e"
+    },
+    "prompt_reworded": {
+      "pilot": "4c3fecf8-4e94-4068-9977-5030ee853a33",
+      "full": "8a56d9e1-cbae-4bcd-8069-117c0688dbe8"
+    },
+    "prompt_directive": {
+      "pilot": "485538e1-1d40-4a92-a215-d3bc5329bc89",
+      "full": "874e5e05-6c0e-45d4-9e37-2840b4d0fb1c"
+    },
+    "prompt_reversed": {
+      "pilot": "13c51ef5-7025-4480-86e0-0017d665e8ad",
+      "full": "c4a5b86e-2c5e-41b6-b034-11fe3dea362c"
+    }
+  },
+  "job_statuses_sha256": "cbb33bcb81a123923b5a2b5be0afde1cfc1adb1e38ca3addc3cae766c8f14837",
+  "cost_scope": "Reported job costs are rounded. Token costs describe available returned-answer metadata; missing cache flags remain unknown and costs are not an invoice.",
+  "reference": {
+    "kind": "existing_corpus_reference",
+    "doi": "https://doi.org/10.24432/C5CC84",
+    "license": "CC BY 4.0"
+  },
+  "limitations": [
+    "Small balanced public frame; not deployment performance.",
+    "Prompt meanings were reviewed by the researcher; semantic equivalence is not machine-verified.",
+    "One output per item and variant; stochastic response variation is not separately estimated.",
+    "Provider model alias and requested settings are controlled; backend internals are not verified."
+  ]
+}

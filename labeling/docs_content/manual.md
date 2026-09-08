@@ -6,6 +6,12 @@ generalized difference estimator with uncertainty. A retrospective arithmetic
 example uses saved corpus references and is explicitly distinguished from fresh
 human validation. Operational guidance is in `labeling docs show validation`.
 
+The latest chapters include an executed four-prompt SMS study and a synthetic
+simulation study of estimator bias, precision, and interval coverage. Builds
+recompute prompt metrics from saved labels and render plots from saved Monte
+Carlo summaries; they do not rerun model calls or the simulation. Use
+`labeling simulate --output-dir new-study` to regenerate the simulation itself.
+
 *From Messages to Measurements: The Mathematics of LLM-Assisted Labeling*
 connects measurement definitions, coverage, confusion matrices, sampling,
 agreement, uncertainty, and error costs to Labeling's workflow.

@@ -1524,7 +1524,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     mp = metrics_sub.add_parser("stability", help="Compare recorded prompt variants on the same question.")
     mp.add_argument("--question", required=True)
-    mp.add_argument("--variants", required=True, help="JSON list of source/prompt/model/options declarations.")
+    variant_input = mp.add_mutually_exclusive_group(required=True)
+    variant_input.add_argument("--variants", help="JSON declarations; checked against archived jobs when available.")
+    variant_input.add_argument("--sources", help="Comma-separated verified sources; derive prompt and model controls from archived jobs.")
     mp.set_defaults(func=command_stability)
 
     p = sub.add_parser("validation", help="Create blinded probability samples and import human references.")
@@ -1555,6 +1557,16 @@ def build_parser() -> argparse.ArgumentParser:
             ep.add_argument("--lower", type=float, required=True)
             ep.add_argument("--upper", type=float, required=True)
         ep.set_defaults(func=command_estimate)
+
+    from .simulation import command_simulate
+    p = sub.add_parser("simulate", help="Run an offline study of finite-population estimator bias, coverage, and precision.")
+    p.add_argument("--output-dir", required=True)
+    p.add_argument("--population-size", type=int, default=1000)
+    p.add_argument("--sample-sizes", default="10,25,50,100,250,500,1000")
+    p.add_argument("--replicates", type=int, default=1000)
+    p.add_argument("--seed", type=int, default=1729)
+    p.add_argument("--confidence", type=float, default=.95)
+    p.set_defaults(func=command_simulate)
 
     p = sub.add_parser("export")
     p.add_argument("--output", default="data/cooked/labeled_results.csv")

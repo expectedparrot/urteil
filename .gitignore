@@ -42,3 +42,4 @@ labeling.yaml
 # Downloaded public acceptance data and generated study artifacts
 examples/sms_spam/data/
 examples/sms_spam/project/
+examples/prompt_stability/project/

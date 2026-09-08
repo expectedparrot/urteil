@@ -1,0 +1,18 @@
+{
+  "prompt_original": {
+    "pilot": "be384858-a5fa-4d33-ac0f-d4ad05273fc3",
+    "full": "8c220e88-a36b-438f-909d-39683270bd4e"
+  },
+  "prompt_reworded": {
+    "pilot": "4c3fecf8-4e94-4068-9977-5030ee853a33",
+    "full": "8a56d9e1-cbae-4bcd-8069-117c0688dbe8"
+  },
+  "prompt_directive": {
+    "pilot": "485538e1-1d40-4a92-a215-d3bc5329bc89",
+    "full": "874e5e05-6c0e-45d4-9e37-2840b4d0fb1c"
+  },
+  "prompt_reversed": {
+    "pilot": "13c51ef5-7025-4480-86e0-0017d665e8ad",
+    "full": "c4a5b86e-2c5e-41b6-b034-11fe3dea362c"
+  }
+}

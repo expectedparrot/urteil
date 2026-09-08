@@ -1,0 +1,17 @@
+{
+  "description": "Controlled SMS prompt sensitivity: wording and option order, with one model and identical items.",
+  "model": {"service": "openai", "name": "gpt-4o-mini", "temperature": 0},
+  "question": "spam",
+  "fields": ["text"],
+  "pilot_size": 5,
+  "seed": 1729,
+  "population_size": 100,
+  "dataset_sha256": "042a4e0982a3c33b0e662154e359c5b2140c55051a11a347f3f282726a470a6f",
+  "cache_policy": "Default ep cache behavior; cache reuse is reported and not treated as independent replication.",
+  "variants": [
+    {"source": "prompt_original", "prompt": "Is this SMS unsolicited promotional spam or a legitimate personal/service message (ham)?", "options": ["ham", "spam"], "factor": "baseline"},
+    {"source": "prompt_reworded", "prompt": "Does this SMS belong to spam (unsolicited promotional messages) or ham (legitimate personal or service messages)?", "options": ["ham", "spam"], "factor": "wording"},
+    {"source": "prompt_directive", "prompt": "Classify this SMS as spam if it is an unsolicited promotional message, or ham if it is a legitimate personal or service message.", "options": ["ham", "spam"], "factor": "wording"},
+    {"source": "prompt_reversed", "prompt": "Is this SMS unsolicited promotional spam or a legitimate personal/service message (ham)?", "options": ["spam", "ham"], "factor": "option_order"}
+  ]
+}
