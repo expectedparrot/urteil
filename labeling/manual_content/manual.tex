@@ -1,0 +1,74 @@
+\documentclass[11pt,oneside]{book}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,booktabs,array}
+\usepackage{microtype}
+\usepackage{xcolor,listings}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\input{version.tex}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{.5em}
+\setlength{\emergencystretch}{3em}
+\setcounter{tocdepth}{1}
+\definecolor{Parrot}{HTML}{166534}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,columns=fullflexible,
+ keepspaces=true,frame=single,rulecolor=\color{black!20},backgroundcolor=\color{black!3}}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\title{From Messages to Measurements\\[.4em]\large The Mathematics of LLM-Assisted Labeling}
+\author{Expected Parrot \textbullet\ Labeling project}
+\date{First working edition --- September 2026\\Labeling \LabelingVersion}
+\begin{document}
+\frontmatter
+\maketitle
+\chapter*{How to read this manual}
+A label is a measurement made under a rule. The useful questions are not just
+whether a model can return a category, but what that category means, which
+population the results describe, how errors are counted, and whether repeating
+or combining judgments supplies new information.
+
+This manual connects those questions to Labeling's auditable workflow. It uses
+a completed experiment on 100 messages from the UCI SMS Spam Collection:
+a keyword rule, GPT-4o mini, GPT-4.1, and GPT-5. The predictions are actual
+recorded outputs, not simulated observations. The packaged data contain row
+IDs and labels, rather than the message texts or account credentials.
+
+\textbf{Building the manual is entirely offline.} It replays arithmetic over
+saved labels, using the same classification-score function as the metrics CLI.
+It does not repeat the LLM experiment, execute \code{ep}, or require an API key.
+The supplementary interval, paired-test, and kappa calculations are explicit
+teaching helpers. They are not additional general-purpose metrics commands.
+
+Read Chapters 1--3 before designing a study. Chapters 4--6 explain consensus,
+uncertainty, and decisions. Chapter 7 recomputes the worked example from the
+packaged labels; Chapter 8 maps the mathematics to concrete commands.
+
+\begin{lstlisting}
+labeling docs show manual
+labeling docs manual --output-dir labeling-book --pdf
+\end{lstlisting}
+The output directory must be new. Without \code{--pdf}, this still exports
+editable LaTeX, the data and provenance, generated tables, calculations, and a
+build manifest. PDF compilation needs an optional local LaTeX installation.
+Sources and data can be reproduced exactly in a compatible package version;
+PDF metadata and fonts can vary across TeX installations.
+
+The worked subset is balanced and publicly available. It is useful for
+checking a workflow, but it is not a deployment benchmark. Neither a narrow
+confidence interval nor a verified file hash establishes external validity.
+\tableofcontents
+\mainmatter
+\input{01-measurement.tex}
+\input{02-evaluation.tex}
+\input{03-inference.tex}
+\input{04-example.tex}
+\backmatter
+\input{references.tex}
+\end{document}

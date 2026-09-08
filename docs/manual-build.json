@@ -1,0 +1,27 @@
+{
+  "labeling_version": "0.1.0",
+  "python_version": "3.11.0",
+  "compiler": "pdfTeX 3.141592653-2.6-1.40.27 (TeX Live 2025/Homebrew)",
+  "model_execution": false,
+  "input_kind": "observed_labels_from_completed_runs",
+  "files": {
+    "01-measurement.tex": "1d3795cf60d5e0103bbc7b0c014d093eb2e932ec9c35bc8383a4265de8179bda",
+    "02-evaluation.tex": "26abece2e81080a198b6e0a8069aea28c1bdba578fd88b670db39c4c2bb72e07",
+    "03-inference.tex": "2c8fc90de81b5d1ccad7048081268924a2e35959f00d6fdec06fe5e233c16276",
+    "04-example.tex": "7fc55e2b0524ba1034fefd7117d6e04166bfbbb2255f91ef5c6ea2a9af6048cd",
+    "calculations.json": "d8b3584ff567b6624e7cfc14382530548eafab703aab1b4604e253b4194c7794",
+    "compiler-output.txt": "95a60a7115e2bdbd764eb4f1dc2177a6d817a604e28de92e6044ea181313b8d1",
+    "generated_prevalence.tex": "353ee454fa9e26b9b650a3284cb01fdefe1b76039d90873ed9e50176f6ef9f60",
+    "generated_tables.tex": "19f05491a24a97c079b60ceadb74560a7b6ec6e2d4afd62925781ed11d69beb1",
+    "manual.aux": "63d9de52ad10f6769faad34c92b9b4e28261fbd810d755b8ecda25db9980991b",
+    "manual.log": "4ccb7634b0143790e56047db95744e13b3f086221ac06e89c96f23fb04fb7828",
+    "manual.out": "15749949e1db8bc5e39aa6d205289a9c75e5ea0a548b524fc4688609a27ab71e",
+    "manual.pdf": "87b7b1ee1563a0c237360d7f648915694ed7b0d5ba94f75e587ab7234ec22193",
+    "manual.tex": "8fcf90690c41c0feb4e3247627a3823119052de7ca9f01a68bcf00ecf1558464",
+    "manual.toc": "b73f7abce41e220ddffa9d677c01316f812f5471e30eb06b6cf176aa57e84881",
+    "references.tex": "55b2ae722b4e4b6f49547d47e2905ee76270793751d0dfead78addb2cb3bee20",
+    "sms_labels.csv": "8a006dc5e2161b7c6ad92da2d4402ec77ded7e64df55a54c95310a7589934de7",
+    "sms_provenance.json": "95673649afc98401340c2d827acd2c52797e46f553d372df56adf9cff9563cba",
+    "version.tex": "443783d223c673299e47fad6dc3d6c03e8270350a7fd48d138e369a2ee0d071b"
+  }
+}

@@ -1,0 +1,149 @@
+\chapter{The reproducible SMS experiment}
+\section{What is empirical and what the build recomputes}
+The UCI SMS Spam Collection \cite{uci} combines published spam and legitimate
+messages. Our preparation script selected 50 messages per reference class with
+seed 1729, kept source line numbers as IDs, and restored source order. The
+original CSV checksum and selected IDs were recorded before inference.
+
+The fixed prompt was:
+\begin{quote}
+Is this SMS unsolicited promotional spam or a legitimate personal/service
+message (ham)?
+\end{quote}
+The model also received the message text and the answer options ham and spam.
+No reference labels entered the scenarios. A separate rule classified messages
+as spam when they contained one of \code{free,prize,claim,winner}; its output
+provides a deliberately simple baseline.
+
+Each model ran a 20-message pilot with seed 1729 and then the other 80. The
+rubric stayed fixed. GPT-4o mini and GPT-4.1 used temperature 0. GPT-5 used the
+adapter's medium reasoning default and temperature 1; its returned model ID was
+\code{gpt-5-2025-08-07}. Thus the comparison fixes task and items, while using
+each model's runnable settings. It is not a claim of identical sampling parameters.
+
+The book packages \code{sms_labels.csv}: 100 reference labels and four sets of
+predictions, with no message text. \code{sms_provenance.json} records the source
+CSV and exported-label checksums, configuration, reported costs, and hashes of
+verified run manifests' result and plan inputs. These records are a derived
+teaching snapshot. Full Jobs and Results remain in the original local project;
+the snapshot alone cannot reverify every response against an originating job.
+
+At build time, \code{classification_scores} recomputes all classification tables
+from those row-level labels. Separate, small teaching helpers compute Wilson
+intervals, paired comparisons, and kappa. \code{calculations.json} stores the
+values before formatting and \code{build-manifest.json} fingerprints the build.
+No external execution occurs.
+
+\section{Generated tables}
+The first two tables describe the saved sample. The pairwise tests and recall
+intervals below are illustrative calculations under the assumptions in Chapter 5.
+\begin{center}
+\small
+\input{generated_tables.tex}
+\end{center}
+
+\section{Interpret the pattern of errors}
+Every LLM found 49 of the 50 reference spam messages. The gains came from
+reducing false spam flags: eight for GPT-4o mini, four for GPT-4.1, and one for
+GPT-5. GPT-4.1 corrected four earlier errors and GPT-5 corrected three more;
+neither introduced a new reference disagreement relative to its predecessor
+on this subset. This nesting is observed here, not a general property of larger
+or newer models.
+
+All three models chose ham for a humorous observation that the corpus calls
+spam, and spam for a free-SMS contact notification that the corpus calls ham.
+The mismatch could involve missing context, a different operational definition,
+or annotation error. Model consensus cannot decide among these explanations.
+The saved reference remains unchanged, and the disagreements are available for
+review in the example's CSV outputs.
+
+The public corpus may have appeared in model training. Prompt development also
+benefited from inspecting a familiar task. These facts limit claims about fresh
+data. The next useful scientific step is a frozen rubric, a separately sampled
+or newly collected evaluation set, and a design that represents the intended
+language, time period, and decision context.
+
+\chapter{From mathematics to an auditable workflow}
+\section{A minimal command sequence}
+Start with a project whose CSV has stable IDs and a reference column. The
+following commands illustrate setup; choose a new project directory and the
+actual paths for your data.
+\begin{lstlisting}
+labeling init study --csv messages.csv \
+  --id-column message_id --columns-used text
+cd study
+# Edit labeling.yaml: question name spam, options ham/spam,
+# explicit model, and text as the only prompt field.
+labeling validate
+labeling next
+labeling gold import ../messages.csv --id-column message_id \
+  --label-columns gold_label:spam --name human_gold
+labeling next
+labeling generate --job first_model
+labeling next
+labeling sample --n 20 --seed 1729
+labeling next
+labeling plan sample --latest
+\end{lstlisting}
+The returned plan contains the exact \code{ep} execution command and its paired
+\code{record_after.argv}, including the originating plan path. Inspect the Jobs,
+obtain the required execution approval, and run with \code{ep}. Labeling owns
+specification and bookkeeping; it never executes inference itself.
+
+After recording, use the returned source ID directly. Do not export answers
+and reimport them as if they were an independent human rater.
+\begin{lstlisting}
+labeling preview latest --human
+labeling metrics classification --reference human_gold \
+  --candidate sample_run --question spam \
+  --positive-label spam --zero-division 0
+labeling next
+\end{lstlisting}
+Here \code{sample_run} is only an example: repeated runs and multiple raters
+produce other IDs. Record and inspect coverage, not just the headline score.
+Review the sample before approving its reuse. Obtain user approval for the full
+run, then use \code{labeling approve sample} and
+\code{labeling plan full --reuse-approved-sample}. Execute and record against
+that full plan. It contains only remaining rows.
+
+\section{Export, review, and preserve}
+\begin{lstlisting}
+labeling export --final-label-source full_run \
+  --output data/cooked/final_labels.csv
+labeling next
+labeling report context
+labeling next
+\end{lstlisting}
+Again, substitute the actual source returned by recording. The export joins on
+IDs, preserves original rows and columns, appends label columns, and creates
+coverage artifacts. A new output path preserves earlier exports. The bounded
+report context supplies evidence for final prose; it is not itself a final
+scientific report.
+
+Keep the source data, archived plans, Results, and normalized labels. Use the
+CLI for audit-store mutations. A changed rubric, dataset, or model calls for a
+new reviewed sample and plan; do not retrofit a historical result to a new
+contract. Reading \code{labeling next} after each stage makes the outstanding
+work explicit, but a suggested action may already be satisfied by an equivalent
+output under another path. Inspect state before creating duplicate work.
+
+\section{Implementation boundaries}
+\begin{center}\small
+\begin{tabular}{p{.43\textwidth}p{.48\textwidth}}
+\toprule Operation & Available here \\
+\midrule
+Per-class, macro, micro, weighted scores & Metrics CLI; count based, one question \\
+Reference and candidate overlap & Metrics CLI; unmatched IDs retained \\
+Dataset and label-column coverage & Joined export and coverage artifacts \\
+Unweighted majority vote and tie accounting & Aggregation CLI over explicit sources \\
+Kappa, Wilson recall intervals, exact paired tests & Manual teaching helpers only \\
+Population weighting, bootstrap, calibration & Mathematical guidance; no CLI implementation \\
+Model execution and account billing & External \code{ep}, never Labeling \\
+\bottomrule
+\end{tabular}\end{center}
+
+Before reporting a model as successful, state the rubric, reference, population,
+coverage, confusion counts, cost, and limitations. Distinguish observed agreement
+from the true construct, descriptive comparisons from inference, and consistent
+artifacts from externally valid conclusions. That is the practical purpose of
+the mathematics in this book.

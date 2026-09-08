@@ -184,7 +184,12 @@ labeling preview latest --human
 labeling export --final-label-source full_run
 ```
 
-The export writes `data/cooked/labeled_results.csv` with columns like `label_<question_name>`.
+The export writes `data/cooked/labeled_results.csv`, retaining all original rows
+and columns and appending fields like `label_<question_name>`. Unlabeled rows stay
+in the output. The response links to per-row and per-column coverage artifacts.
+Use `--labels-only` when a separate label table is wanted. See
+`labeling docs show exports` for joins, collisions, and historical labels, and
+`labeling docs show metrics` for per-class scores and undefined-score policies.
 
 ---
 

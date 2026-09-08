@@ -371,3 +371,15 @@ def test_failed_job_replacement_preserves_the_previous_artifact(tmp_path):
     with pytest.raises(OSError, match="disk failure"):
         save_jobs_artifact(jobs, path, "replacement", replace=True)
     assert path.read_bytes() == b"original artifact"
+
+
+def test_joined_export_rejects_changed_text_for_recorded_labels(project, cli):
+    cli("generate")
+    plan = cli("plan", "full")
+    run = record(cli, plan, make_results(project, plan))
+    Path("input.csv").write_text("id,text\n1,changed\n2,beta\n3,gamma\n")
+    cli("export", "--final-label-source", run["label_source"], error="stale_export_dataset")
+    assert not (project / "data/cooked/labeled_results.csv").exists()
+    result = cli("export", "--final-label-source", run["label_source"], "--labels-only")
+    assert result["rows"] == 3
+    assert result["coverage"]["scope"] == "labeled_ids"

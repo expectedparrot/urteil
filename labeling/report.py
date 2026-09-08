@@ -107,6 +107,12 @@ def gather_report_data(root: Path) -> dict[str, Any]:
                 _, m["disagreements"] = read_csv_rows(dp)
             metrics_list.append(m)
 
+    export_coverage = None
+    if latest.get("export"):
+        coverage_path = root / latest["export"] / "coverage.json"
+        if coverage_path.exists():
+            export_coverage = read_json(coverage_path)
+
     runs: list[dict[str, Any]] = []
     runs_base = labeling_dir(root) / "runs"
     if runs_base.exists():
@@ -169,6 +175,7 @@ def gather_report_data(root: Path) -> dict[str, Any]:
         "label_matrix": dict(label_matrix),
         "original_rows": original_rows,
         "metrics_list": metrics_list,
+        "export_coverage": export_coverage,
         "agreement": agreement,
         "pairwise": pairwise,
         "runs": runs,
@@ -595,6 +602,28 @@ def _section_metrics(d: dict[str, Any]) -> str:
         n = m.get("n", "?")
         pos = _h(str(m.get("positive_label", "")))
         cm_html = _confusion_matrix(m["confusion_rows"]) if m.get("confusion_rows") else ""
+        class_html = ""
+        if m.get("per_class"):
+            class_rows = "".join(
+                f'<tr><td>{_h(row["label"])}</td><td>{row["support"]}</td>'
+                + "".join(f'<td>{_fmt_metric(row[key])}</td>' for key in ("precision", "recall", "f1"))
+                + "</tr>" for row in m["per_class"][:MAX_TABLE_ROWS]
+            )
+            average_rows = "".join(
+                f'<tr><td>{_h(name)} average</td><td>{row["support"]}</td>'
+                + "".join(f'<td>{_fmt_metric(row[key])}</td>' for key in ("precision", "recall", "f1"))
+                + "</tr>" for name, row in m.get("averages", {}).items()
+            )
+            coverage = m.get("coverage", {})
+            class_html = (
+                '<h3>Per-class scores</h3><table><thead><tr><th>Class / average</th><th>Support</th>'
+                '<th>Precision</th><th>Recall</th><th>F1</th></tr></thead>'
+                f'<tbody>{class_rows}{average_rows}</tbody></table>'
+                f'<p>Reference coverage: {_fmt_metric(coverage.get("reference_coverage"))}. '
+                f'Undefined-score policy: {_h(m.get("zero_division", "null"))}.</p>'
+                f'<p>{_h(m.get("averaging_policy", ""))}</p>'
+            )
+        warning_html = "".join(f'<p class="alert amber">{_h(warning)}</p>' for warning in m.get("warnings", []))
         dis_rows = m.get("disagreements", [])
         dis_html = ""
         if dis_rows:
@@ -617,6 +646,8 @@ def _section_metrics(d: dict[str, Any]) -> str:
   <div>{metric_rows}</div>
   <div><div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.05em;color:#777;margin-bottom:0.5rem">Confusion Matrix</div>{cm_html}</div>
 </div>
+{class_html}
+{warning_html}
 {dis_html}
 <hr style="border:none;border-top:1px solid #eee;margin:1.2rem 0">""")
 
@@ -850,6 +881,18 @@ def render_markdown_report(data: dict[str, Any]) -> str:
                 val = m.get(key)
                 lines.append(f"| {name} | {f'{val:.3f}' if val is not None else '—'} |")
             lines.append("")
+            if m.get("per_class"):
+                lines.extend(["| Class / average | Support | Precision | Recall | F1 |", "|---|---:|---:|---:|---:|"])
+                entries = [(row["label"], row) for row in m["per_class"][:MAX_TABLE_ROWS]]
+                entries.extend((f"{name} average", row) for name, row in m.get("averages", {}).items())
+                for name, row in entries:
+                    name = str(name).replace("|", "\\|").replace("\n", " ")
+                    scores = " | ".join(_fmt_metric(row[key]) for key in ("precision", "recall", "f1"))
+                    lines.append(f"| {name} | {row['support']} | {scores} |")
+                lines.extend(["", f"Reference coverage: {_fmt_metric(m.get('coverage', {}).get('reference_coverage'))}. Undefined-score policy: {m.get('zero_division', 'null')}.",
+                              m.get("averaging_policy", ""), ""])
+                lines.extend(f"- {warning}" for warning in m.get("warnings", []))
+                lines.append("")
             if m.get("disagreements"):
                 lines.append(f"**Disagreements ({len(m['disagreements'])}):**")
                 lines.append("")

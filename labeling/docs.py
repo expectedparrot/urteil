@@ -4,6 +4,21 @@ import re
 from importlib import resources
 
 DOCS: dict[str, dict] = {
+    "manual": {
+        "title": "The Mathematics of Labeling",
+        "summary": "Build the PDF manual: measurement, sampling, metrics, agreement, uncertainty, and cost.",
+        "file": "manual.md",
+    },
+    "exports": {
+        "title": "Exporting Labeled Data",
+        "summary": "Join labels to original rows, inspect coverage, and preserve source columns.",
+        "file": "exports.md",
+    },
+    "metrics": {
+        "title": "Classification Metrics",
+        "summary": "Per-class and multiclass scores, undefined-score policies, and evaluation coverage.",
+        "file": "metrics.md",
+    },
     "overview": {
         "title": "Package Overview",
         "summary": "What labeling does, when to use it, core concepts, and output format.",

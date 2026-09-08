@@ -38,7 +38,7 @@ labeling = "labeling.cli:main"
 include = ["labeling*"]
 
 [tool.setuptools.package-data]
-labeling = ["docs_content/*.md"]
+labeling = ["docs_content/*.md", "manual_content/*.tex", "manual_content/*.csv", "manual_content/*.json"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]

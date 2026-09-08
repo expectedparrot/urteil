@@ -13,6 +13,11 @@ build/
 venv/
 env/
 
+# Local credentials
+.env
+.env.*
+!.env.example
+
 # pytest
 .pytest_cache/
 .coverage
@@ -33,3 +38,7 @@ labeling.yaml
 # Distribution
 *.tar.gz
 *.whl
+
+# Downloaded public acceptance data and generated study artifacts
+examples/sms_spam/data/
+examples/sms_spam/project/

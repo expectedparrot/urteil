@@ -30,6 +30,20 @@ The CLI is available as either `labeling` or `python -m labeling`.
 
 Read the [worked HTML tutorial](https://expectedparrot.github.io/labeling/) for an end-to-end labeling project and the explicit `Jobs.ep` → `ep run` → `Results.ep` handoff.
 
+Read the [mathematical PDF manual](docs/manual.pdf), *From Messages to
+Measurements*, for measurement definitions, classification metrics, coverage,
+sampling, correlated raters, paired comparisons, and error costs. It includes
+the completed 100-message comparison (91% GPT-4o mini, 95% GPT-4.1, 98% GPT-5)
+and explains why that small public sample does not establish deployment accuracy.
+Build the packaged sources and recompute its tables offline:
+
+```bash
+labeling docs manual --output-dir labeling-book --pdf
+```
+
+Omit `--pdf` if TeX is unavailable. See `labeling docs show manual` for build
+requirements and the distinction between implemented metrics and teaching helpers.
+
 ## Give this to your coding agent
 
 Copy this block into Codex or another coding agent from the repository that
@@ -334,3 +348,20 @@ authorize sample reuse.
 Each rater has a distinct source; a revised CSV import needs a new source ID.
 Exports reject accidental replacement; choose another `--output` or explicitly
 use `--replace-output`. Report context is bounded to 64 KiB with truncation metadata.
+
+## Joined exports and classification scores
+
+Exports now preserve all original dataset rows, columns, and row order, then
+append labels. Coverage summaries identify missing labels; per-row details are
+saved alongside the audited export. Use `--labels-only` for the previous separate
+label-table behavior, or `--label-prefix` to avoid a source-column collision.
+Read `labeling docs show exports` for details.
+
+Classification metrics include per-class precision/recall/F1, macro/micro/weighted
+averages, and matched-reference coverage. `--zero-division null|0|1` explicitly
+controls undefined scores. Read `labeling docs show metrics` for formulas and
+averaging policies.
+
+The [public SMS spam example](examples/sms_spam/README.md) downloads a pinned UCI
+dataset with reference labels and exercises metrics and joined exports using a
+keyword baseline, without model calls.

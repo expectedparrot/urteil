@@ -41,6 +41,8 @@ from .core import (
     write_csv_rows,
     write_json,
 )
+from .exports import command_export
+from .metrics import command_metrics_classification
 from .provenance import check_current_contract, job_contract, load_contract, validate_results
 from .sources import (
     NORMALIZED_LABEL_FIELDS,
@@ -1051,177 +1053,6 @@ def command_aggregate_create(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
-def command_metrics_classification(args: argparse.Namespace) -> dict[str, Any]:
-    root = project_root()
-    ensure_store(root)
-    rows = load_all_normalized_labels(root)
-    ref = labels_for_source(rows, args.reference, args.question)
-    cand = labels_for_source(rows, args.candidate, args.question)
-    keys = sorted(set(ref) & set(cand))
-    warnings: list[str] = []
-
-    if not keys:
-        catalog = label_source_catalog(root, rows)
-        catalog_by_id = {item["id"]: item for item in catalog}
-        ref_questions = sorted({row.get("question_name", "") for row in rows if row.get("rater_id") == args.reference and row.get("question_name")})
-        cand_questions = sorted({row.get("question_name", "") for row in rows if row.get("rater_id") == args.candidate and row.get("question_name")})
-        common = [q for q in ref_questions if q in cand_questions]
-        suggestion = None
-        if common:
-            suggestion = [
-                "labeling",
-                "metrics",
-                "classification",
-                "--reference",
-                args.reference,
-                "--candidate",
-                args.candidate,
-                "--question",
-                common[0],
-            ]
-        raise LabelingError(
-            "empty_metric_comparison",
-            "No labels overlap for the requested reference, candidate, and question; no metric artifact was created.",
-            hint="Run `labeling status` to inspect available label sources and coverage.",
-            details={
-                "reference": catalog_by_id.get(args.reference, {"id": args.reference, "rows": 0, "questions": []}),
-                "candidate": catalog_by_id.get(args.candidate, {"id": args.candidate, "rows": 0, "questions": []}),
-                "requested_question": args.question,
-                "common_questions": common,
-                "available_label_sources": catalog,
-                "suggested_command": {"cwd": ".", "argv": suggestion} if suggestion else None,
-            },
-        )
-
-    cand_label_set = set(cand.values())
-    ref_label_set = set(ref.values())
-    if keys and len(cand_label_set) <= 2 and len(ref_label_set) > 2:
-        warnings.append(
-            f"Candidate {args.candidate!r} uses binary labels {sorted(cand_label_set)}; "
-            f"reference {args.reference!r} has {len(ref_label_set)} classes "
-            f"({', '.join(sorted(ref_label_set))}). "
-            "Overall accuracy is not meaningful for this comparison."
-        )
-
-    tp = fp = fn = tn = 0
-    correct = 0
-    labels = sorted(set(ref.values()) | set(cand.values()))
-    positive = args.positive_label or (labels[0] if len(labels) == 2 else None)
-    confusion: Counter[tuple[str, str]] = Counter()
-    examples = []
-    for key in keys:
-        r = ref[key]
-        c = cand[key]
-        confusion[(r, c)] += 1
-        if r == c:
-            correct += 1
-        else:
-            examples.append({"row_id": key[0], "question_name": key[1], "reference": r, "candidate": c})
-        if positive is not None:
-            if r == positive and c == positive:
-                tp += 1
-            elif r != positive and c == positive:
-                fp += 1
-            elif r == positive and c != positive:
-                fn += 1
-            else:
-                tn += 1
-    accuracy = correct / len(keys) if keys else 0
-    precision = tp / (tp + fp) if (tp + fp) else None
-    recall = tp / (tp + fn) if (tp + fn) else None
-    f1 = (2 * precision * recall / (precision + recall)) if precision is not None and recall is not None and (precision + recall) else None
-    ts = now_id()
-    metrics_dir = unique_path(labeling_dir(root) / "metrics" / f"classification_{ts}")
-    metrics_dir.mkdir(parents=True, exist_ok=False)
-    summary = {
-        "reference": args.reference,
-        "candidate": args.candidate,
-        "question": args.question,
-        "n": len(keys),
-        "accuracy": accuracy,
-        "positive_label": positive,
-        "precision": precision,
-        "recall": recall,
-        "f1": f1,
-    }
-    write_json(metrics_dir / "summary.json", summary)
-    write_csv_rows(metrics_dir / "confusion.csv", ["reference", "candidate", "count"], [{"reference": a, "candidate": b, "count": c} for (a, b), c in confusion.items()])
-    if examples:
-        write_csv_rows(metrics_dir / "disagreements.csv", ["row_id", "question_name", "reference", "candidate"], examples)
-    write_json(metrics_dir / "manifest.json", summary)
-    update_latest(root, {"metrics": rel(metrics_dir, root)})
-    append_event(root, {"command": "metrics classification", "metrics": rel(metrics_dir, root)})
-    return {
-        "ok": True,
-        "command": "metrics classification",
-        "project_root": str(root),
-        "created": [rel(metrics_dir, root)],
-        "artifacts": {"metrics": rel(metrics_dir, root), "summary": rel(metrics_dir / "summary.json", root)},
-        "summary": summary,
-        "warnings": warnings,
-    }
-
-
-def command_export(args: argparse.Namespace) -> dict[str, Any]:
-    root = project_root()
-    ensure_store(root)
-    labels = load_all_normalized_labels(root)
-    final_source = args.final_label_source
-    if final_source:
-        selected = [row for row in labels if row.get("rater_id") == final_source]
-        if not selected:
-            raise LabelingError(
-                "unknown_label_source",
-                f"No labels exist for source {final_source!r}.",
-                hint="Run `labeling status` to inspect available sources.",
-                details={"available_label_sources": label_source_catalog(root, labels)},
-            )
-        labels = selected
-    if not labels:
-        raise LabelingError(
-            "no_labels_to_export",
-            "No normalized labels are available to export.",
-            hint="Record a Results.ep run or import a label source first.",
-        )
-    wide: dict[str, dict[str, Any]] = defaultdict(dict)
-    for row in labels:
-        rid = row.get("row_id", "")
-        q = row.get("question_name", "")
-        source = row.get("rater_id", "")
-        if not rid or not q:
-            continue
-        wide[rid]["row_id"] = rid
-        col = f"label_{q}" if final_source else f"label_{q}_{source}"
-        wide[rid][col] = row.get("label_value", "")
-    output = Path(args.output)
-    if not output.is_absolute():
-        output = root / output
-    check_output_path(root, output, args.replace_output)
-    rows = list(wide.values())
-    fields = sorted({key for row in rows for key in row.keys()})
-    if "row_id" in fields:
-        fields = ["row_id"] + [f for f in fields if f != "row_id"]
-    write_csv_rows(output, fields, rows)
-    ts = now_id()
-    export_dir = unique_path(labeling_dir(root) / "exports" / f"export_{ts}")
-    export_dir.mkdir(parents=True, exist_ok=False)
-    shutil.copy2(output, export_dir / output.name)
-    manifest = {"id": export_dir.name, "output": rel(output, root), "rows": len(rows), "final_label_source": final_source}
-    write_json(export_dir / "manifest.json", manifest)
-    update_latest(root, {"export": rel(export_dir, root)})
-    append_event(root, {"command": "export", "export": rel(export_dir, root)})
-    return {
-        "ok": True,
-        "command": "export",
-        "project_root": str(root),
-        "created": [rel(output, root), rel(export_dir, root)],
-        "artifacts": {"output": rel(output, root), "export": rel(export_dir, root)},
-        "rows": len(rows),
-        "warnings": [],
-        "next": [{"command": "labeling report context", "reason": "Create bounded report evidence."}],
-    }
-
-
 def command_status(args: argparse.Namespace) -> dict[str, Any]:
     root = project_root()
     from .workflow import phase_state
@@ -1418,6 +1249,7 @@ def command_report(args: argparse.Namespace) -> dict[str, Any]:
                 for question, source_counts in data["distributions"].items()
             },
             "metrics": data["metrics_list"],
+            "export_coverage": data["export_coverage"],
             "runs": data["runs"],
             "latest": data["latest"],
             "limitations": [
@@ -1675,11 +1507,14 @@ def build_parser() -> argparse.ArgumentParser:
     mp.add_argument("--candidate", required=True)
     mp.add_argument("--question")
     mp.add_argument("--positive-label")
+    mp.add_argument("--zero-division", choices=["null", "0", "1"], default="null", help="Value for undefined precision/recall/F1 (default: null).")
     mp.set_defaults(func=command_metrics_classification)
 
     p = sub.add_parser("export")
     p.add_argument("--output", default="data/cooked/labeled_results.csv")
     p.add_argument("--final-label-source")
+    p.add_argument("--labels-only", action="store_true", help="Export the label table without joining the source dataset.")
+    p.add_argument("--label-prefix", default="label_", help="Prefix for appended label columns (default: label_).")
     p.add_argument("--include-aggregates", action="store_true")
     p.add_argument("--replace-output", action="store_true", help="Explicitly replace an existing export file.")
     p.set_defaults(func=command_export)
@@ -1716,6 +1551,12 @@ def build_parser() -> argparse.ArgumentParser:
     dp = docs_sub.add_parser("search", help="Search docs by keyword.")
     dp.add_argument("query", help="Search query")
     dp.set_defaults(func=command_docs_search)
+
+    from .manual import command_manual
+    dp = docs_sub.add_parser("manual", help="Export the mathematical manual and recompute its worked tables offline.")
+    dp.add_argument("--output-dir", required=True, help="A new directory for sources, calculations, and optional PDF.")
+    dp.add_argument("--pdf", action="store_true", help="Compile with pdflatex (an optional system dependency).")
+    dp.set_defaults(func=command_manual)
 
     return parser
 

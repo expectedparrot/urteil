@@ -1,0 +1,146 @@
+\chapter{Count errors and coverage}
+\section{The comparison population comes first}
+For a chosen question and source, let $G$ be the IDs with reference labels and
+$P$ the IDs with predictions. The CLI compares the intersection $I=G\cap P$,
+with $n=|I|$. It reports the unmatched IDs as well as
+\begin{equation}
+ C_G=\frac{|I|}{|G|},\qquad C_P=\frac{|I|}{|P|}.
+\end{equation}
+If predictions exist for 20 of 100 referenced messages, $C_G=0.2$ and $C_P=1$.
+A high score on those 20 must not be described as measured quality on all 100.
+No overlap is an error, rather than a report full of artificial zero scores.
+
+Coverage in an export answers a different question. For $N$ dataset rows and
+$Q$ expected label columns from the selected source, let $M_{iq}$ indicate a
+nonempty exported label. Overall label coverage is
+\begin{equation}
+ C_L=\frac{\sum_{i=1}^N\sum_{q=1}^Q M_{iq}}{NQ},
+ \qquad
+ C_{\rm complete}=\frac{1}{N}\sum_{i=1}^N\ind\!\left\{\sum_q M_{iq}=Q\right\}.
+\end{equation}
+Some rows may be partially labeled even when every individual column has good
+coverage. The joined export preserves those rows and original columns. Source
+coverage and reference coverage should both appear beside quality measures.
+
+\section{Confusion counts}
+For labels $a,b\in\mathcal K$, with reference on the rows and prediction on the
+columns, define
+\begin{equation}
+ C_{ab}=\sum_{i\in I}\ind\{g_i=a,\widehat y_i=b\}.
+\end{equation}
+The reference support is $s_a=\sum_b C_{ab}$ and predicted support is
+$t_b=\sum_a C_{ab}$. For a binary task whose positive class is spam:
+\begin{center}
+\begin{tabular}{lcc}
+\toprule & Predicted ham & Predicted spam \\
+\midrule Reference ham & TN & FP \\
+Reference spam & FN & TP \\
+\bottomrule
+\end{tabular}
+\end{center}
+Choose the positive class explicitly with \code{--positive-label spam}.
+Accuracy is unaffected by swapping class names, but precision and recall are
+not. Labeling's binary default is the first sorted observed label; that may
+not be the substantive positive class you intended.
+
+\section{Class scores and averaging}
+For any class $k$, the one-versus-rest counts are
+\begin{align}
+ \mathrm{TP}_k&=C_{kk}, & \mathrm{FP}_k&=t_k-C_{kk},\\
+ \mathrm{FN}_k&=s_k-C_{kk}, & \mathrm{TN}_k&=n-s_k-t_k+C_{kk}.
+\end{align}
+Then
+\begin{equation}
+ P_k=\frac{\mathrm{TP}_k}{t_k},\qquad
+ R_k=\frac{\mathrm{TP}_k}{s_k},\qquad
+ F_{1k}=\frac{2\mathrm{TP}_k}{2\mathrm{TP}_k+\mathrm{FP}_k+\mathrm{FN}_k}.
+\end{equation}
+Precision asks how trustworthy predictions of class $k$ are; recall asks how
+many reference items in that class are found. Neither is a universal substitute
+for the other. False-positive and false-negative costs determine their relative
+importance in an application.
+
+Accuracy is $\sum_k C_{kk}/n$. With every class score defined, macro F1 is
+$K^{-1}\sum_k F_{1k}$ and weighted F1 is $\sum_k s_kF_{1k}/n$. Macro F1 gives
+rare and common classes equal weight. Weighted F1 reflects reference support.
+\emph{Macro F1 is the mean of class F1 scores, not the harmonic mean of macro
+precision and macro recall.}
+
+For complete single-label classification, summed false positives and false
+negatives both equal the number of mistakes. Micro precision, recall, and F1
+therefore equal accuracy. This identity does not extend without qualification
+to multilabel outputs or pooled unrelated questions. The current classification
+command compares one question at a time; a serialized list is not automatically
+scored as a collection of independent binary decisions.
+
+\section{Undefined is not the same as zero}
+If a model never predicts $k$, precision for $k$ has denominator zero. If no
+reference item belongs to $k$, recall is undefined. Direct count-based F1 can
+still be defined when one of these ratios is not: one false negative and no
+predicted positives gives F1 equal to zero.
+
+Labeling supports \code{--zero-division null}, \code{0}, or \code{1}.
+With null, an average excludes undefined entries separately for each metric
+and renormalizes its denominator. Weighted averages use the support of included
+classes. Numeric replacements enter the average. The report records defined
+classes and included support, so two different conventions are not mistaken
+for the same calculation. The observed class set is the union of reference and
+candidate labels on $I$; a class absent from both is not invented as a zero row.
+
+\chapter{Sampling and population transport}
+\section{Balanced evaluation is a design choice}
+The SMS example samples 50 ham and 50 spam messages. Its 50\% spam prevalence
+is imposed by design. It does not estimate either the corpus prevalence or the
+prevalence of messages reaching a future application.
+
+Let $\pi=\Pr(Y=1)$, sensitivity $s=\Pr(\widehat Y=1\mid Y=1)$, and false-positive
+rate $f=\Pr(\widehat Y=1\mid Y=0)$. If these two conditional rates transfer to
+a target population, Bayes' rule gives
+\begin{equation}
+ \operatorname{PPV}(\pi)=\frac{s\pi}{s\pi+f(1-\pi)},\qquad
+ \operatorname{Acc}(\pi)=s\pi+(1-f)(1-\pi).
+\end{equation}
+For illustration, with $s=0.98$, $f=0.02$, and only 1\% spam, precision is
+$0.0098/(0.0098+0.0198)\approx0.331$. Thus the same class-conditional behavior
+can produce 98\% precision in a balanced sample and only about 33\% in a
+low-prevalence setting. This arithmetic assumes stable conditional error
+rates; language, sender, time, and adversarial shifts can invalidate it.
+
+\input{generated_prevalence.tex}
+
+\section{Weights and inclusion probabilities}
+For a finite population and a probability sample with known inclusion
+probabilities $\rho_i>0$, a weighted estimate of a confusion-cell proportion is
+\begin{equation}
+ \widehat p_{ab}=\frac{\sum_{i\in I}\rho_i^{-1}\ind\{g_i=a,\widehat y_i=b\}}
+ {\sum_{i\in I}\rho_i^{-1}}.
+\end{equation}
+This is a ratio estimator. Precision, recall, and other metrics can be formed
+from the weighted cells, with uncertainty appropriate to the sampling design.
+A simple average of class metrics is not a general replacement for weighting.
+For binary accuracy alone, a known target prevalence weights the two
+class-conditional correct rates as shown above.
+
+The metrics CLI currently uses unweighted counts. The formula explains a
+possible external analysis, not an implemented weighting option. Keyword,
+longest-message, or disagreement sampling can be excellent for finding failure
+modes, but does not acquire a representative-population interpretation without
+additional design information. Unlabeled selection bias is not repaired by
+calling a sample ``random'' after it has been filtered on model errors.
+
+\section{Abstention and selective performance}
+If a workflow retains items according to a decision $A_i\in\{0,1\}$, define
+coverage $c=\Pr(A=1)$ and selective risk
+$R=\Pr(\widehat Y\ne G\mid A=1)$. A low selective error rate can be obtained
+by declining difficult cases; compare risk and coverage together.
+
+Suppose $m$ of $N$ referenced items have usable predictions, and $k$ are correct.
+Without assumptions on the remaining predictions, the fraction that would be
+correct after completing all items is bounded by
+\begin{equation}
+ \frac{k}{N}\ \leq\ \operatorname{Acc}_{\rm completed}\ \leq\ \frac{k+N-m}{N}.
+\end{equation}
+These are logical bounds, not confidence limits. Selective accuracy $k/m$
+and the pessimistic convention $k/N$ answer different questions. Report the
+chosen convention and reasons for missingness rather than silently switching
+between them.

@@ -1,0 +1,183 @@
+\chapter{Agreement and aggregation}
+\section{Agreement is observable without a gold standard}
+On items labeled by two raters A and B, observed agreement is
+$p_o=n^{-1}\sum_i\ind\{\widehat y_{iA}=\widehat y_{iB}\}$.
+Using their empirical marginal class proportions, define
+$p_e=\sum_k p_{Ak}p_{Bk}$. Cohen's kappa \cite{cohen} is
+\begin{equation}
+ \kappa=\frac{p_o-p_e}{1-p_e}.
+\end{equation}
+It is undefined when $p_e=1$. The baseline comes from independently pairing
+labels with those marginals; it is not a claim that real raters guess randomly.
+Kappa depends on class prevalence and marginal behavior. Report the marginals
+and observed agreement alongside it rather than applying a universal threshold.
+
+Neither kappa nor agreement identifies correctness without a reference.
+Two models can consistently make the same mistake. In our example, all three
+models agree on 93 messages, including two disagreements with the corpus
+reference. Models' common training data, prompt conventions, and missing
+context can create correlated errors. Agreement is useful as a review signal,
+not a substitute for validation.
+
+\section{Majority vote and ties}
+For the available raters $\mathcal A_i$ on one item and question, let
+\begin{equation}
+ v_{ik}=\sum_{r\in\mathcal A_i}\ind\{\widehat y_{ir}=k\},\qquad
+ \widehat y_i^{\rm vote}\in\arg\max_k v_{ik}.
+\end{equation}
+Labeling implements unweighted majority vote over explicitly chosen sources.
+It retains support, source count, missing-source count, and tie status.
+A tied maximum requires a declared tie policy; alphabetical selection should
+not secretly decide the scientific answer. With two raters, every disagreement
+is a tie. If sources are missing, a single available vote can win while having
+much weaker evidence than agreement among all requested sources.
+
+Deduplicate source IDs. Reimporting the same model output is not a new rater.
+Do not include the evaluation reference in an ensemble that is then evaluated
+against that same reference. The resulting gain would partly be leakage from
+the answer key into the prediction.
+
+\section{Why more votes need not mean more information}
+For an odd number $R$ of independent binary raters, each with the same error
+probability $e<1/2$, the majority-vote error probability is
+\begin{equation}
+ \Pr(\text{vote wrong})=\sum_{j=(R+1)/2}^{R}{R\choose j}e^j(1-e)^{R-j}.
+\end{equation}
+For $R=3$ and $e=0.1$, this is $3(0.1)^2(0.9)+(0.1)^3=0.028$.
+The independence assumption does substantial work: if all three raters make
+identical mistakes, majority vote still has error 0.1.
+
+For exchangeable error indicators with variance $e(1-e)$ and common pairwise
+correlation $\rho$, the variance of their mean is
+\begin{equation}
+ \Var(\overline E)=\frac{e(1-e)}{R}\{1+(R-1)\rho\}.
+\end{equation}
+The variance-equivalent independent count is
+$R_{\rm eff}=R/[1+(R-1)\rho]$. This is an intuition for the value of diversity,
+not a general formula for ensemble accuracy or a guarantee that all correlation
+structures are feasible. Repeating a deterministic request may contribute
+almost no independent information, especially if it reuses a cached response.
+
+\chapter{Quantify uncertainty without overstating it}
+\section{A binomial interval and its assumptions}
+For independent Bernoulli successes with common probability $p$, observe $k$
+successes in $n$ trials and let $\widehat p=k/n$. Inverting a normal score test
+gives the Wilson interval \cite{wilson}:
+\begin{equation}
+ \frac{\widehat p+z^2/(2n)\ \pm\ z\sqrt{\widehat p(1-\widehat p)/n+z^2/(4n^2)}}
+ {1+z^2/n}.
+\end{equation}
+Use $z\approx1.96$ for the usual nominal 95\% interval. Unlike the elementary
+Wald interval, it does not collapse to zero width after observing all successes
+or all failures. Its frequentist coverage refers to repeated samples under the
+assumed model, not a 95\% posterior probability for the particular interval.
+
+For a fixed class stratum, successes can mean correct labels and trials can
+mean the sampled reference items in that class. The worked tables illustrate
+intervals for ham recall and spam recall separately, each with denominator 50.
+They are not a confidence interval for an unknown deployment accuracy.
+Sampling without replacement, duplicate templates, and time dependence can
+require different uncertainty calculations. A balanced stratified design also
+requires appropriate class weights for a target overall accuracy.
+
+\section{Compare models on paired items}
+Separate confidence intervals for two model accuracies discard information:
+each model labeled the same items. Let $b$ count items on which A is wrong and
+B is right, and $c$ count items on which A is right and B is wrong. The accuracy
+difference is $(b-c)/n$. Items where both are right or both are wrong contribute
+zero to this difference.
+
+Under the conditional equal-error null in the McNemar framework \cite{mcnemar},
+$b\mid(b+c)\sim\operatorname{Binomial}(b+c,1/2)$. A two-sided exact p-value is
+\begin{equation}
+ p_{\rm exact}=\min\left\{1,\ 2\sum_{j=0}^{\min(b,c)}{b+c\choose j}2^{-(b+c)}\right\}.
+\end{equation}
+For $b+c=0$, define $p=1$. This doubled-tail convention is the one implemented
+by the manual helper; it is not a mid-p approximation.
+
+GPT-5 versus GPT-4.1 has three wins and zero losses, so the calculation is
+$2(1/2)^3=0.25$. The observed improvement is real for these saved rows; the
+sample supplies limited evidence for a broader superiority claim. The exact
+calculation still assumes independent pairs and the appropriate symmetry under
+the null. It is illustrative here, not a preregistered confirmatory test.
+
+If many prompts and models were tried before selecting a winner, the selected
+comparison is subject to search and multiple-testing effects. The generated
+pairwise table reports raw p-values for teaching, without a multiplicity
+correction. Do not select the smallest entry and present it as an isolated,
+prespecified hypothesis test. A fresh evaluation set is often more informative
+than further refinement of a retrospective p-value.
+
+\section{Bootstrap the unit that carries dependence}
+For metrics such as macro F1, a paired bootstrap can resample items with
+replacement and recompute the complete metric difference on each resample:
+\begin{equation}
+ \Delta^{(t)}=T(g^{(t)},\widehat y_B^{(t)})-T(g^{(t)},\widehat y_A^{(t)}).
+\end{equation}
+Use the same resampled IDs for both models. Resample within strata to preserve
+a stratified design when that is the target, or resample whole clusters when
+messages belong to conversations or senders. Percentiles of replicate values
+are a common interval construction, but their validity depends on the design,
+regularity, and enough independent sampling units.
+
+The manual does not implement a bootstrap command or report invented bootstrap
+intervals. More resamples reduce Monte Carlo noise; they do not compensate for
+few original clusters. A bootstrap over fixed observed model outputs also does
+not measure variability from rerunning the model or uncertainty from choosing
+the rubric. Those require additional design and repeated measurements.
+
+\chapter{Connect labels to decisions and cost}
+\section{Probability scores require their own evaluation}
+A hard label and an explanation do not constitute a calibrated probability.
+If an external workflow supplies $p_i\in[0,1]$ for binary outcomes $g_i$, useful
+proper scoring rules include the Brier score and log loss:
+\begin{align}
+ B&=\frac1n\sum_i(p_i-g_i)^2,\\
+ L&=-\frac1n\sum_i\{g_i\log p_i+(1-g_i)\log(1-p_i)\}.
+\end{align}
+Smaller is better. Log loss is infinite for a confidently wrong endpoint;
+clipping probabilities changes the evaluated rule and must be documented.
+Calibration asks whether $\E[G\mid p]=p$. It is separate from the ability to
+rank spam above ham. Binned calibration estimates are noisy and depend on the
+bins, particularly in small samples.
+
+The SMS experiment contains categorical answers, not calibrated probabilities.
+It cannot support a calibration curve or a probability threshold sweep. These
+formulas describe an extension a researcher could evaluate; the current
+classification CLI does not compute these probability scores.
+
+\section{Choose actions using error costs}
+Suppose the conditional probability of spam is $p$, a false positive costs
+$C_{\rm FP}$, a false negative costs $C_{\rm FN}$, and correct decisions cost
+zero. Flagging has expected loss $C_{\rm FP}(1-p)$; allowing has expected loss
+$C_{\rm FN}p$. Flag when
+\begin{equation}
+ p>\frac{C_{\rm FP}}{C_{\rm FP}+C_{\rm FN}}.
+\end{equation}
+If a false spam flag is especially costly, the threshold rises. F1 does not
+encode these costs or establish that this policy is optimal. The derivation
+also requires $p$ to be meaningful for the target population.
+
+An idealized review action with cost $C_R$ and a perfectly correct reviewer
+would have loss $C_R$. Choose the least of the three expected losses. Real
+reviewers are fallible, so their expected downstream error cost must be added.
+A pipeline that sends only model disagreements for review can still miss
+shared errors, as our unanimous reference disagreements demonstrate.
+
+\section{Account for inference and human effort}
+For a per-million input price $a$ and output price $b$, a simplified token cost is
+\begin{equation}
+ C=10^{-6}\sum_j\left[aT_{{\rm in},j}+b(T_{{\rm visible},j}+T_{{\rm reasoning},j})\right].
+\end{equation}
+Use provider-specific cached-input and reasoning treatment where applicable.
+Count retries and repeated interviews as well as successful final answers.
+An estimated cost that omits reasoning is not an upper bound. Job-status amounts
+may be rounded differently from the sum of token metadata; record both when
+available instead of asserting more billing precision than the source supplies.
+
+The GPT-5 run cost \$0.1847 according to job status, versus \$0.0428 for GPT-4.1.
+It corrected three further reference disagreements, but that small denominator
+is not a stable forecast of cost per error avoided. Model cost alone also omits
+rubric development, human review, integration, and the loss from incorrect
+decisions. An expensive model can be economical if it reduces review burden;
+a cheap model can be preferable when its errors are harmless or easily checked.

@@ -31,3 +31,24 @@ jobs:
       - name: Test
         working-directory: ${{ runner.temp }}
         run: python -m pytest -q --import-mode=importlib -o pythonpath= "$GITHUB_WORKSPACE/tests"
+
+  manual:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install package and optional PDF toolchain
+        run: |
+          python -m pip install .
+          sudo apt-get update
+          sudo apt-get install -y texlive-latex-extra texlive-pictures texlive-fonts-recommended lmodern
+      - name: Build manual from installed package without model execution
+        working-directory: ${{ runner.temp }}
+        run: labeling docs manual --output-dir labeling-book --pdf
+      - name: Preserve PDF and reproducible sources
+        uses: actions/upload-artifact@v4
+        with:
+          name: labeling-mathematical-manual
+          path: ${{ runner.temp }}/labeling-book

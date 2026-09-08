@@ -1,0 +1,102 @@
+{
+  "source_kind": "observed_labels_from_completed_runs",
+  "rows": 100,
+  "selection_seed": 1729,
+  "per_class": 50,
+  "run_date_utc": "2026-09-08",
+  "dataset_url": "https://archive.ics.uci.edu/dataset/228/sms+spam+collection",
+  "dataset_citation": "Almeida and Hidalgo (2011), DOI 10.24432/C5CC84",
+  "license": "CC BY 4.0 (UCI reference labels); model predictions are recorded outputs",
+  "original_csv_sha256": "042a4e0982a3c33b0e662154e359c5b2140c55051a11a347f3f282726a470a6f",
+  "labels_sha256": "8a006dc5e2161b7c6ad92da2d4402ec77ded7e64df55a54c95310a7589934de7",
+  "prompt": "Is this SMS unsolicited promotional spam or a legitimate personal/service message (ham)?",
+  "model_configurations": {
+    "gpt4o_mini": {
+      "name": "gpt-4o-mini",
+      "temperature": 0
+    },
+    "gpt41": {
+      "name": "gpt-4.1",
+      "temperature": 0
+    },
+    "gpt5": {
+      "name": "gpt-5",
+      "temperature": 1,
+      "effective_reasoning_effort": "medium"
+    }
+  },
+  "reported_cost_usd": {
+    "keywords": 0,
+    "gpt4o_mini": 0.0033,
+    "gpt41": 0.0428,
+    "gpt5": 0.1847
+  },
+  "source_exports": {
+    "keywords": {
+      "file": "labeled_results.csv",
+      "sha256": "523b3fc0957e45212ccac79580212fc4cd50973151b090b8554bebb90efcd4c1"
+    },
+    "gpt4o_mini": {
+      "file": "llm_labeled_results.csv",
+      "sha256": "b278ba2a1c0912fe8f6643135980b0f2de0b1a19384483c44d0e81af145c25e8"
+    },
+    "gpt41": {
+      "file": "gpt41_labeled_results.csv",
+      "sha256": "a4779912a995e4b5e93635422388dd7cf23e89eaac8d5b64e4fbdb201cf9f151"
+    },
+    "gpt5": {
+      "file": "gpt5_labeled_results.csv",
+      "sha256": "fb9b434531f9c812ad80899d9856dfd0202ca0396315dc70733505a22427bb94"
+    }
+  },
+  "verified_runs": [
+    {
+      "id": "run_20260908T010243Z_sample",
+      "label_source": "gpt4o_mini_sample",
+      "verified": true,
+      "sha256": "25aa36e5deacfa2f0558716c3b86437ace2e8a96d0396b1c30b69ccaaad28b25",
+      "normalized_sha256": "e88b249366f58df217ce94e555de090c481f7cf6a3a0d97d74001a5e5d162e3f",
+      "plan_sha256": "62016e49714b084dae409c361c3853b7e40e79ba1709ff41eb5f2293865e6452"
+    },
+    {
+      "id": "run_20260908T013842Z_full",
+      "label_source": "gpt4o_mini",
+      "verified": true,
+      "sha256": "355fe8c44c523c06398cc7c148f0bba4ef0e99dfab39d284f883f0bb7a7eb06e",
+      "normalized_sha256": "a1696f22563fd683b04a0b833bf58c87a7ca1434dd1e802668cd9320aa5fd6e4",
+      "plan_sha256": "b0146e581a257671442c960039d063bad38fde39d9cc4b7598363d2051d95704"
+    },
+    {
+      "id": "run_20260908T014825Z_sample",
+      "label_source": "gpt41_sample",
+      "verified": true,
+      "sha256": "3c3ec68d5f7d3f7b91aefd4833bb9864c9317d5c6613eeb1dd50fec644ebf0ff",
+      "normalized_sha256": "25e624ffd86315453614ef17f4b5025178bedf27f7bb106159d3e036b7b99fe2",
+      "plan_sha256": "abada1c1db766155d0480e08d8739ad9e7584e1142168586d97b0272b82a1ad8"
+    },
+    {
+      "id": "run_20260908T015137Z_full",
+      "label_source": "gpt41",
+      "verified": true,
+      "sha256": "27dfd5484d488a3788bb71c3b861ab60aa7fddaa940dd38b827f6794a80e1889",
+      "normalized_sha256": "57a3bc74aa0cfcb1fe043a2ad23793ae30074318775b9e14863209d986f471ac",
+      "plan_sha256": "9ec12e03e781aac3506a887a4c50e76c6b9e798681520cb337a9729cd8aa0fec"
+    },
+    {
+      "id": "run_20260908T020047Z_sample",
+      "label_source": "gpt5_sample",
+      "verified": true,
+      "sha256": "0ea36452b58efcaa4e1ee2c35eae2a7984c2ee3ced12fa21b074c70694dfdd17",
+      "normalized_sha256": "e1d8539639566afeb726a0515376705767714b5b3282047f4c5c7b51ab207a3d",
+      "plan_sha256": "91b1f2c1dbba3e5b9337370398ea81952cd717a16e2e8d5d322acd047ecabdd1"
+    },
+    {
+      "id": "run_20260908T021034Z_full",
+      "label_source": "gpt5",
+      "verified": true,
+      "sha256": "1190d9aed889fdf67cb20423fa6ed17eaddc335719f611bef3bc24583920ba05",
+      "normalized_sha256": "4f90f6f80b0e8288f8d70f0d0351ef2bcb96926132f5b5d7808bc7694c172641",
+      "plan_sha256": "1eaaa38c9ba190a9617e21a4efcf7044f0f9ebac7b89ec38af79d1f43a6916a3"
+    }
+  ]
+}

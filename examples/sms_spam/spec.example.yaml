@@ -1,0 +1,23 @@
+version: 1
+dataset:
+  path: ../data/sms100.csv
+  id_column: message_id
+  columns_used: [text]
+task:
+  name: sms_spam_acceptance
+  description: Classify SMS messages as unsolicited promotional spam or legitimate ham.
+  use_external_knowledge: false
+  ambiguous_policy: mark_unclear
+model:
+  service: openai
+  name: null
+  temperature: 0
+questions:
+  - name: spam
+    type: multiple_choice
+    prompt: Is this SMS unsolicited promotional spam or a legitimate personal/service message (ham)?
+    fields: [text]
+    options: [ham, spam]
+quality:
+  sample_size: 20
+  require_user_approval_before_full_run: true
