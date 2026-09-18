@@ -43,3 +43,7 @@ labeling.yaml
 examples/sms_spam/data/
 examples/sms_spam/project/
 examples/prompt_stability/project/
+
+# Urteil projects (legacy Labeling markers remain ignored above).
+.urteil/
+urteil.yaml

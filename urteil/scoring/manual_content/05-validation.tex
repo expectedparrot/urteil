@@ -1,0 +1,69 @@
+\chapter{Choose a threshold and test the final rule}
+\label{chap:validation}
+A fitted rule is unfinished until we know how its decisions behave on cases that did not determine its coefficients or threshold. This chapter defines the evaluation executed by the book. These helpers live in \code{urteil.scoring.manual}; the general CLI does not currently provide separate evaluation or threshold-tuning commands.
+
+\section{Give each split one job}
+The training split supplies coefficients. The validation split chooses a single binary invest threshold. The test split measures performance after that threshold has been fixed. No test labels enter fitting or threshold selection.
+
+Real data require a split appropriate to the intended use. If a company has multiple observations, put its observations together rather than letting the same company appear on both sides of a split. If deployment is prospective, a time-based holdout can better reflect the forecasting task. The book's independent draws are justified by its artificial generator; they are not a universal splitting recipe.
+
+\section{Count decisions, not just correct answers}
+For evaluation we define a positive prediction as classification exactly equal to \code{invest}. In the original three-band card, both \code{negative} and \code{investigate} are therefore negative predictions for this binary exercise. We are not evaluating whether the intermediate review band is operationally useful.
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+ & Observed $Y=1$ & Observed $Y=0$\\
+\midrule
+Predict invest & True positive (TP) & False positive (FP)\\
+Predict otherwise & False negative (FN) & True negative (TN)\\
+\bottomrule
+\end{tabular}
+\end{center}
+The generated results retain all four counts, along with
+\[
+ \mathrm{accuracy}=\frac{TP+TN}{n},\qquad
+ \mathrm{precision}=\frac{TP}{TP+FP},\qquad
+ \mathrm{recall}=\frac{TP}{TP+FN}.
+\]
+Precision or recall is recorded as JSON null if its denominator is zero. The predicted positive rate, $(TP+FP)/n$, describes how many cases the rule advances. Accuracy alone can conceal a large workload or poor coverage of the positive class.
+
+The evaluation uses \code{score_answers} and \code{classify} on the saved scorecard, not predictions from the temporary logistic estimator. It therefore includes integer rounding, the intercept, the specified bands, and the scorer's actual arithmetic.
+
+\section{Select the cutoff on validation data}
+For a candidate threshold $t$, the book forms a binary card with one band, \code{invest}, at $t$. It minimizes the validation error count
+\[
+ \mathcal{L}(t)=FP(t)+FN(t).
+\]
+The candidates are the distinct observed validation scores and one point above their maximum. These cover every distinct binary partition available at an inclusive score threshold, including all-positive and all-negative predictions. Equal losses are resolved in favor of the larger threshold, a prespecified preference for fewer positive classifications among tied solutions.
+
+The selected threshold is written into \code{startup-tuned.json}. This is a separate artifact; \code{startup-fitted.json} retains the original rubric bands. The sweep, objective, and tie-breaking policy are recorded in \code{threshold-sweep.json}.
+
+The following Python API example shows the same operation performed by the builder. Run it from the output directory after a fitted build:
+\begin{lstlisting}[language=Python]
+from dataclasses import replace
+from pathlib import Path
+from urteil scoring import Scorecard, Threshold
+from urteil.scoring.fit import read_csv_rows
+from urteil.scoring.io import read_json, write_json
+from urteil.scoring.manual import select_threshold
+
+card = Scorecard.from_dict(read_json(Path("startup-fitted.json")))
+validation = read_csv_rows(Path("validation/synthetic_startups.csv"))
+cutoff, curve = select_threshold(card, validation)
+tuned = replace(card, thresholds=[Threshold("invest", cutoff)])
+write_json(Path("startup-tuned.json"), tuned.to_dict())
+\end{lstlisting}
+Equal costs make the exercise easy to audit. If missing a positive case costs more than reviewing a negative case, choose and document a different loss, such as $c_{FP}FP+c_{FN}FN$, before inspecting the final test results. Urteil does not infer these costs from a rubric's outcome name.
+
+\section{Examine the size of the point system}
+The book also fits point budgets of 3 and 5 alongside its main budget of 10. Each alternative chooses its own threshold using validation data. These prespecified comparisons show how smaller point systems change sparsity and test performance. They do not use the test set to select a winner.
+
+A true model-selection workflow would compare point budgets and thresholds on validation data, freeze the choice, and evaluate that single selection on untouched test data. If the book's test table prompts another modeling change, obtain a fresh holdout before reporting a final performance estimate.
+
+\section{Challenge the measurement process}
+The synthetic experiment has complete, consistently encoded inputs. A real deployment needs more than this clean-data exercise. Review cases near the chosen threshold and identify which uncertain answers would change the classification. Check whether omitted fields are being interpreted as zero. Compare error patterns across relevant case types and across batches of reviewers.
+
+Inspect mislabeled outcomes as well as model errors. If historical labels record a committee's choices, the model predicts those choices. It does not automatically estimate eventual success. A label observed only for selected cases can omit the very cases the new process is meant to reconsider.
+
+The book reports descriptive results for one fixed set of draws. It does not calculate confidence intervals, assess performance under distribution shift, or establish a fair or optimal decision policy. Those are additional analysis tasks, not properties supplied by a small integer representation.

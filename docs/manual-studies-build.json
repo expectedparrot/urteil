@@ -1,5 +1,5 @@
 {
-  "labeling_version": "0.1.0",
+  "urteil_version": "0.2.0",
   "python_version": "3.11.0",
   "compiler": "pdfTeX 3.141592653-2.6-1.40.27 (TeX Live 2025/Homebrew)",
   "model_execution": false,
@@ -10,14 +10,14 @@
     "simulation": "synthetic_finite_populations"
   },
   "files": {
-    "01-measurement.tex": "1d3795cf60d5e0103bbc7b0c014d093eb2e932ec9c35bc8383a4265de8179bda",
-    "02-evaluation.tex": "26abece2e81080a198b6e0a8069aea28c1bdba578fd88b670db39c4c2bb72e07",
-    "03-inference.tex": "2c8fc90de81b5d1ccad7048081268924a2e35959f00d6fdec06fe5e233c16276",
-    "04-example.tex": "7fc55e2b0524ba1034fefd7117d6e04166bfbbb2255f91ef5c6ea2a9af6048cd",
-    "05-research.tex": "91b50b1c70dfaebe89bf9f9b37d27d0ed4ec3a2d9fd14ad1c60c0e8cbcf1845b",
-    "06-experiments.tex": "dd08789778a9d9b4ea4d25fe43046b61d23dd1412d9d3fb690f0135118d4771e",
+    "01-measurement.tex": "9bf009bba20c48e1c49ea59ad43b83af5e1d6f0386d257baec8d76b0a3f657d3",
+    "02-evaluation.tex": "afbd3f4bb927df0df03a76644499ae8ad1c160518c2fe6d4bb922f09cc7542c7",
+    "03-inference.tex": "0362361609f13d9c2d0d161ff8bf841c91b1dc5f7089411eb525de038f784c33",
+    "04-example.tex": "0f9b05c718d8e69ffdbee3b52ac1f60a99831d5ae476ef4ff43b946512a14bad",
+    "05-research.tex": "434b363c522bd198510a936d22e7b0629eff43b54094fbbc7603d890ec5c8aec",
+    "06-experiments.tex": "8ec23b6b91e040b7aa18714941ebe990ac32cb7470789d6b227df7e63d6a1a13",
     "calculations.json": "d06ac891b79f4419f43c1f8e5c98df01ff98567d178ebcd902b764bd0831bf61",
-    "compiler-output.txt": "dd22d6545532e729e45dd776f6e66a122905221d13fac0f4dab638c15bb768f0",
+    "compiler-output.txt": "5e13ea5064cbfe9fafa216d311451a2aa46e956f55e68408795d410096b14535",
     "generated_prevalence.tex": "353ee454fa9e26b9b650a3284cb01fdefe1b76039d90873ed9e50176f6ef9f60",
     "generated_prompt_tables.tex": "c630480a3310cb6275e7fda6bd1874a5d2dd5b2e8d7c571a3c593fa1375ca450",
     "generated_simulation_plots.tex": "cf618548e383b049b9184e0eb96f8197f13e3b10828f81eafbf49429eeb64429",
@@ -25,10 +25,10 @@
     "generated_tables.tex": "19f05491a24a97c079b60ceadb74560a7b6ec6e2d4afd62925781ed11d69beb1",
     "generated_validation.tex": "6dd41eb522017899a06d504b4db235701613098a33b10a2e0d659ee868dd6dcd",
     "manual.aux": "5b3995f37c639d4204ff559c623ed2af949c34ec1e0b918c09a59283f0a1ee52",
-    "manual.log": "29c90f4a35ce54520a760c8bf4113359d9d55208d7b5a85e88d3789c2624d55a",
+    "manual.log": "9bae9ea6ed681aa3275c84d4a72ce6dbd35755c7200d44f966683cf1d56a74d3",
     "manual.out": "8c566ea525aac05212fc24158386b1fffe8a5bfc27d2c1815eff6b07389da86c",
-    "manual.pdf": "0d5949407ec93173a5874f21e1b2dd227dd9a17c6010384a9d1207e37ed360f7",
-    "manual.tex": "6d0f1206d37ce3f02e790aa223981567dfbd05d62fc2e825eba81f28145ea98f",
+    "manual.pdf": "563d135248e003dd280a701f77ecf109ed42209dc3732cc4a43fba2019987e42",
+    "manual.tex": "568aa8e3129af994921c1038f5be837911c974d636d0a570c65f50be34a5efe3",
     "manual.toc": "b21ba4e1f283c2efa6544d335077b1f30084fd4537e3365c0c937d4ca19fbf41",
     "prompt_job_statuses.json": "cbb33bcb81a123923b5a2b5be0afde1cfc1adb1e38ca3addc3cae766c8f14837",
     "prompt_labels.csv": "83eeec794001497541c23200905eecabfba4a222e2c06c86d46dd6fb611a96a5",
@@ -40,8 +40,6 @@
     "simulation_summary.csv": "092ff613516ec42a460837c44174d6aeeb022271fc4875707a8f9a64cf02b313",
     "sms_labels.csv": "8a006dc5e2161b7c6ad92da2d4402ec77ded7e64df55a54c95310a7589934de7",
     "sms_provenance.json": "95673649afc98401340c2d827acd2c52797e46f553d372df56adf9cff9563cba",
-    "version.tex": "443783d223c673299e47fad6dc3d6c03e8270350a7fd48d138e369a2ee0d071b"
-  },
-  "published_pdf": "docs/manual-studies.pdf",
-  "published_pdf_sha256": "0d5949407ec93173a5874f21e1b2dd227dd9a17c6010384a9d1207e37ed360f7"
+    "version.tex": "6bcb89f9fb431be4f9ea84e6a46e3de78ea99fa135518533db06dbe0eba58392"
+  }
 }

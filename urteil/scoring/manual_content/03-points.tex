@@ -1,0 +1,46 @@
+\chapter{Build and inspect a manual scorecard}
+\label{chap:points}
+A manual scorecard makes a proposed policy concrete before any statistical fitting. Our grant rule awards two points for a clear problem, two points per evidence level, up to three points for readiness, and deductions for delivery risks. These choices are illustrative. They are easy to dispute because they are visible.
+
+\section{Combine numeric weights and answer points}
+For a numeric feature, Urteil multiplies the coerced integer answer by its weight. For a question with an answer-point map $p_j$, it looks up the selected answer instead. If the answer is a list, it sums the points for each selected item:
+\[
+ g_j(a_j)=\begin{cases}
+ p_j(a_j), &\text{mapped scalar answer},\\
+ \sum_{v\in a_j}p_j(v), &\text{mapped list answer},\\
+ w_j\,\operatorname{int}(\operatorname{coerce}(a_j)), &\text{weighted answer}.
+ \end{cases}
+ \qquad S(a)=b+\sum_j g_j(a_j).
+\]
+If both a map and a weight are supplied for the same question, the map takes precedence. Unknown mapped values contribute zero. Therefore an incomplete mapping can silently omit a category. Supply all intended categories, including explicit zero-point categories.
+
+\lstinputlisting{generated/points.sh}
+The threshold commands modify the rubric. Creating the scorecard copies those thresholds and embeds the rubric in a new JSON artifact. Later edits to \code{grant/rubric.json} do not automatically update an existing scorecard. Recreate the card or explicitly update its saved specification.
+
+\section{Work one case by hand}
+Consider a proposal with a clear problem, an evidence rating of 2, a ready implementation, and a staffing gap. The build writes the following answer file:
+\lstinputlisting[language={}]{grant/answers.json}
+Its arithmetic is
+\[
+ S=2\times1+2\times2+3-2=7.
+\]
+The score reaches the inclusive lower bound for \code{advance}. The local command checks the calculation:
+\lstinputlisting{generated/score.sh}
+\input{generated/grant-result.tex}
+The intercept is zero here. If present, a card-level intercept contributes once to every case. It changes the relationship between a score and a fixed threshold without changing the ordering of cases under a fixed rule.
+
+\section{Make the tradeoffs visible}
+A staffing gap costs two points, exactly one evidence level. Moving readiness from pilot to ready adds two points. An additional access risk costs three points and brings this case from 7 to 4, putting it in \code{review}. An evidence rating of 1 instead of 2 would bring it to 5.
+
+These are useful local sensitivity questions: which plausible answer changes would alter the classification? They do not identify causal interventions. Changing an entry from 1 to 2 on a form does not cause the underlying evidence to improve.
+
+The rule ranges from $-5$ to $13$ over its intended answer space: the maximum is $2+8+3$, and both risks together contribute $-5$. Consequently the advance threshold of 7 is reachable. Checking attainable score ranges catches obvious problems such as a threshold that no valid case can meet. The CLI does not perform that check for you.
+
+\section{Missing values are substantive}
+The local scorer defaults absent weighted answers to zero. It also coerces \code{None} to zero. Missing evidence thus looks like zero evidence. Missing risk information can be worse: it can avoid a penalty entirely. In a mapped field, an absent answer is looked up using the default value 0; a mapping containing the key \code{"0"} can therefore award or deduct points for an omitted field.
+
+Validate completeness before calling the scorer when zero and missing have different meanings. Keep an explicit unknown category if the policy permits unknown answers, assign its points deliberately, and measure how often it occurs. This book uses complete, valid answers for all generated numerical comparisons.
+
+\section{Publish a readable rule locally}
+\lstinputlisting{generated/present.sh}
+The Markdown artifact is useful for reviewing weights and bands beside the JSON. Treat it as a presentation of the saved model; use the saved model to execute the calculation. A human-readable report is most useful when it travels with the input rubric and a few known-answer cases.

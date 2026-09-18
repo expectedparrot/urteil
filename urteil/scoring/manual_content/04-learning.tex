@@ -1,0 +1,60 @@
+\chapter{Learn a small integer rule}
+\label{chap:learning}
+Manual weights express a chosen scoring policy. When labeled examples exist, fitting offers a second starting point: find weights that predict those labels. Urteil accepts a CSV with one row per case, columns matching rubric question names, and a binary target column. The fitted scorecard embeds the rubric, coefficients converted into integer points, thresholds, backend name, and backend metrics.
+
+\section{A larger worked example}
+The bundled startup generator has ten features. Founder-market fit and technical moat are binary. The remaining eight features use integers from 0 to 4. Three are risks: regulatory risk, capital intensity, and competitive crowding. A higher risk answer should contribute negatively if the fitted rule recovers the generator's direction.
+
+Using $F$ for founder-market fit, $M$ for technical moat, $P$ for customer pain, $T$ for traction, $Z$ for market size, $E$ for sales efficiency, $G$ for gross-margin potential, and $R,C,K$ for the risks, the generator computes
+\begin{align*}
+ L={}&5F+4M+2P+3T+2Z+2E+G\\
+     &-3R-2C-K+\varepsilon,\qquad \varepsilon\sim N(0,2.5^2),\\
+ Y={}&\mathbf{1}\{L\geq15\}.
+\end{align*}
+The features are sampled separately using fixed probabilities in \code{urteil.scoring.examples}. Binary probabilities are 0.42 for $F$ and 0.35 for $M$; each scale has its own categorical probabilities. The independent-feature construction is convenient for teaching and omits many dependencies likely to exist in real data.
+
+The additive generator intentionally gives an additive model favorable conditions. Noise still creates overlapping classes. Good performance on this example demonstrates recovery of an invented relationship, not predictive validity for startup outcomes.
+
+The book makes three independent seeded draws from this generator:
+\lstinputlisting{generated/data.sh}
+The training draw has 240 cases with seed 7; validation has 240 with seed 19; test has 480 with seed 23. The CSVs, including the label column, are saved in separate directories. Their generated five-row sample files are previews of each split, not additional holdouts.
+
+\section{Create the manual benchmark first}
+The startup manual rule uses the following prespecified weights and the example rubric's bands at 8 and 16 points:
+\lstinputlisting{generated/startup-manual.sh}
+This rule is a teaching benchmark, not the result of expert elicitation or an optimization procedure. It is evaluated using exactly the same test cases as the fitted rule.
+
+\section{What the fitting backend does}
+The normal \code{fit} command defaults to \code{--backend auto}. It attempts \code{imodels.SLIMClassifier}. If that attempt raises an exception, it falls back to the scikit-learn backend and records the exception text in \code{metrics.fallback_reason}. An explicit \code{--backend imodels} propagates the error instead of switching implementations.
+
+This book explicitly selects \code{--backend sklearn} so that an optional imodels installation does not change the path taken. The command below is executed in the default build; a \code{--without-fit} build omits the fitted experiment.
+\begin{lstlisting}
+urteil scoring fit train/rubric.json train/synthetic_startups.csv \
+  --target invest --backend sklearn --max-points 10 \
+  --output startup-fitted.json
+\end{lstlisting}
+The scikit-learn path constructs an L1-penalized logistic regression with \code{solver="liblinear"} and \code{C=0.5}. Logistic regression models a binary conditional probability through
+\[
+ \Pr(Y=1\mid x)=\frac{1}{1+\exp[-(\beta_0+x^\top\beta)]}.
+\]
+An L1 penalty discourages large absolute coefficients and can set some coefficients to zero. This can reduce the number of active features, but Urteil exposes no hard constraint on the number of nonzero weights, no sign constraints, and no automatic model selection.
+
+\section{Integerization changes the model}
+After either backend returns coefficients, Urteil rescales them. If $A=\max_j|\beta_j|>0$ and $M$ is \code{--max-points}, then
+\begin{equation}
+ w_j=\operatorname{round}\!\left(M\frac{\beta_j}{A}\right),
+ \qquad b=\operatorname{round}(\beta_0).
+ \label{eq:integerization}
+\end{equation}
+All coefficients become zero when $A=0$. Python's rounding is used. Choose a positive integer point budget; the current CLI accepts integer values without enforcing positivity.
+
+The intercept is rounded \emph{without} the coefficient scale factor. Thresholds are copied from the rubric; when the rubric has none, fitting inserts a positive band at zero. As a result, this transformation does not in general preserve the logistic classifier's boundary. Even uniformly rescaling all coefficients and the intercept would require a consistent threshold transformation; separate rounding adds further differences.
+
+Nor is $M$ a bound on the total score. A weight of 10 on a 0--4 scale can contribute 40 points. Features with different units have different attainable contributions even when their weights match. Use both the weight and the answer range when explaining influence.
+
+The returned \code{training_accuracy} on the sklearn path describes the logistic estimator before integerization. It does not describe the final exported bands. The final card must be scored and evaluated directly, which is the subject of the next chapter.
+
+\section{The connection to SLIM and RiskSLIM}
+SLIM formulates sparse integer scoring as an optimization problem with explicit accuracy and sparsity objectives \cite{slim}. RiskSLIM develops optimized risk scores with a calibration objective \cite{riskslim}. Those methods motivate small, constrained, understandable models. They should not be equated with rounding a logistic regression.
+
+Urteil's backend adapter extracts coefficients and then applies Equation~\eqref{eq:integerization}, including to coefficients obtained through imodels. This book makes no claim that the resulting card inherits an integer solver's optimality guarantees. Inspect the saved backend and metrics, and validate the exported rule. Urteil does not export a calibrated probability; applying a sigmoid directly to its point total has no calibrated interpretation.

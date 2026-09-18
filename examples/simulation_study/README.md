@@ -7,7 +7,7 @@ known synthetic reference labels, with no model execution or human annotation.
 Reproduce it in a new directory:
 
 ```bash
-python -m labeling simulate --output-dir simulation-replay --replicates 1000
+python -m urteil simulate --output-dir simulation-replay --replicates 1000
 ```
 
 The [saved design](results/design.json) fixes six populations of 1,000 items and

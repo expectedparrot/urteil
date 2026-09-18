@@ -10,8 +10,8 @@ from pathlib import Path
 
 import yaml
 
-from labeling.cli import main
-from labeling.core import sha256_file
+from urteil.cli import main
+from urteil.core import sha256_file
 
 
 def call(*args):

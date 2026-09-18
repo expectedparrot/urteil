@@ -9,9 +9,9 @@ from statistics import fmean
 import pytest
 import yaml
 
-from labeling.cli import main
-from labeling.core import LabelingError, read_csv_rows, write_csv_rows
-from labeling.inference import corrected_mean
+from urteil.cli import main
+from urteil.core import UrteilError, read_csv_rows, write_csv_rows
+from urteil.inference import corrected_mean
 
 
 @pytest.fixture
@@ -34,10 +34,10 @@ def project(tmp_path, monkeypatch, cli):
     write_csv_rows(Path("input.csv"), ["id", "text", "gold", "label_value"],
                    [{"id": str(i), "text": f"message {i}", "gold": "SECRET ANSWER", "label_value": "hidden"} for i in range(6)])
     cli("init", ".", "--csv", "input.csv", "--id-column", "id", "--columns-used", "text")
-    spec = yaml.safe_load(Path("labeling.yaml").read_text())
+    spec = yaml.safe_load(Path("urteil.yaml").read_text())
     spec["questions"] = [{"name": "topic", "type": "multiple_choice", "prompt": "Is this relevant?",
                           "fields": ["text"], "options": ["Yes", "No"]}]
-    Path("labeling.yaml").write_text(yaml.safe_dump(spec))
+    Path("urteil.yaml").write_text(yaml.safe_dump(spec))
     import_source(cli, "model", ["Yes", "Yes", "Yes", "No", "No", "No"])
     return tmp_path
 
@@ -116,7 +116,7 @@ def test_binding_and_frozen_population(project, cli):
     before = estimate(cli, packet)["summary"]
     # Subsequent data/rubric edits cannot silently retarget the archived estimate.
     Path("input.csv").write_text("id,text\nx,different population\n")
-    Path("labeling.yaml").write_text("questions: []\n")
+    Path("urteil.yaml").write_text("questions: []\n")
     after = estimate(cli, packet)["summary"]
     assert before["estimate"] == after["estimate"]
     assert after["population_size"] == 6
@@ -162,7 +162,7 @@ def test_selective_or_invalid_response_is_rejected(project, cli, failure):
     write_csv_rows(path, fields, rows)
     cli("validation", "import", packet["artifacts"]["validation_sample"], "--path", str(path), "--rater", "human",
         "--annotation-mode", "independent-human", error="invalid_validation_label" if failure == "invalid" else "incomplete_validation")
-    assert not list(Path(".labeling/labels").glob("*human*"))
+    assert not list(Path(".urteil/labels").glob("*human*"))
 
 
 def test_sampling_requires_complete_predictions_and_valid_size(project, cli):
@@ -170,7 +170,7 @@ def test_sampling_requires_complete_predictions_and_valid_size(project, cli):
     cli("validation", "sample", "--candidate", "partial", "--question", "topic", "--n", "2", error="incomplete_frame_predictions")
     for n in (0, 7):
         cli("validation", "sample", "--candidate", "model", "--question", "topic", "--n", str(n), error="invalid_validation_size")
-    assert not list(Path(".labeling/validation").iterdir())
+    assert not list(Path(".urteil/validation").iterdir())
 
 
 def test_review_text_cannot_be_silently_changed(project, cli):
@@ -186,10 +186,10 @@ def test_review_text_cannot_be_silently_changed(project, cli):
 
 
 def test_numeric_mean_workflow(project, cli):
-    spec = yaml.safe_load(Path("labeling.yaml").read_text())
+    spec = yaml.safe_load(Path("urteil.yaml").read_text())
     spec["questions"][0]["type"] = "number"
     spec["questions"][0].pop("options")
-    Path("labeling.yaml").write_text(yaml.safe_dump(spec))
+    Path("urteil.yaml").write_text(yaml.safe_dump(spec))
     import_source(cli, "numeric", ["2", "2", "2", "2", "2", "2"])
     packet = sample(cli, 6, "numeric")
     path = Path(packet["artifacts"]["review_csv"])
@@ -229,7 +229,7 @@ def test_zero_variance_and_out_of_bounds_are_not_false_certainty():
 @pytest.mark.parametrize("values", [([0], [0], [0], 1, 0), ([math.nan], [0], [0], 0, 1),
                                    ([0, 0], [0], [0], 0, 1), ([0], [], [], 0, 1)])
 def test_invalid_estimation_inputs(values):
-    with pytest.raises(LabelingError):
+    with pytest.raises(UrteilError):
         corrected_mean(*values)
 
 

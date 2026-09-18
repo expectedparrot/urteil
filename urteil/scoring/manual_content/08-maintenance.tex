@@ -1,0 +1,31 @@
+\chapter{Maintain a rule people can inspect}
+A scorecard becomes useful when it can be rerun, questioned, and changed without losing the meaning of earlier decisions. Preserve the measurement specification and decision rule together. The embedded rubric in Urteil's scorecard helps, but it does not capture the entire surrounding process.
+
+\section{Keep a release bundle}
+A practical release contains the scorecard JSON, its readable scoring report, a few complete input cases with expected outputs, and a short explanation of the outcome and thresholds. If weights were fitted, also preserve the training-data provenance, the holdout design, the validation objective, the backend version, and the evaluation results. Document any manual changes made after fitting.
+
+Urteil's book provides a small example of such a bundle. \code{commands.json} records actual CLI invocations and JSON envelopes. \code{results.json} records numeric summaries. \code{manifest.json} records versions and hashes of generated inputs, sources, and result artifacts before PDF compilation. The manifest is a build record, not a full software lockfile or a cryptographic attestation of who ran the study.
+
+\section{Review a disputed case}
+Begin with the case's stored answers. Is the disagreement about the evidence, the rubric's interpretation, the point tradeoff, or the cutoff? Each suggests a different correction. A mistaken answer should be corrected as a data issue. An ambiguous question may need new wording and renewed reviewer calibration. A point change changes the policy or model and should trigger another evaluation.
+
+Retain the original result when recording a correction, together with the corrected inputs and rule version. Otherwise it becomes impossible to explain why a later rerun produces a different classification. The \code{urteil scoring apply} command preserves each scoring application under \code{.urteil/scores/}, including its rule, source ratings, contributions, and manifest. Standalone JSON scoring still leaves history management to the caller.
+
+\section{Respond to changes in the population}
+Even a correctly implemented rule can become less useful when inputs or outcomes change. Compare answer distributions, the frequency of unknowns, the rate of each classification, and observed errors over time. A larger positive rate could reflect better cases, changed reviewer behavior, or a broken data mapping.
+
+Threshold adjustment can change workload without repairing an obsolete ranking. Refitting can change rankings without repairing a poorly measured input. Inspect which part of the process changed before choosing the remedy.
+
+\section{Extend the example deliberately}
+To adapt this book to another domain, first replace the fictional outcome and rubric. Decide whether weights express a proposed policy or predict an observed label. Build a small manual rule with known-answer cases. For fitted models, prepare numeric features consistently, hold out appropriate cases, and evaluate the actual integer card. Explicitly choose each classification threshold on the intended point scale.
+
+Several useful capabilities remain outside Urteil's current implementation: automated missing-data handling, hard sparsity or sign constraints, learned interactions, probability calibration, and subgroup evaluation. Saved-source scoring supplies an audit trail, but this does not validate the substantive criterion judgments. The existing JSON and Python boundaries let a project add those analyses, but the resulting claims must be supported by the added work.
+
+\section{Exercises}
+\begin{enumerate}
+\item Change the grant evidence weight from 2 to 1 in a new scorecard. Recompute the worked case and the maximum possible score. Does the advance band still reflect the intended policy?
+\item Give an explicit point mapping to evidence so that levels 0 and 1 both contribute zero. Verify that the mapping overrides the numeric weight. Explain why this differs from changing a calibration example.
+\item For the startup study, minimize $FP+2FN$ on validation data. Compare its selected threshold and predicted positive rate with the equal-cost rule. Keep test labels out of the selection step.
+\item Remove the risk fields from a copy of the grant answers. Explain the change in score. Design an input-completeness check that prevents an unknown risk from being interpreted as absent.
+\item Repeat the startup experiment with a new test seed while keeping the fitted weights and validation-selected threshold fixed. Compare error counts rather than choosing whichever seed gives the most favorable accuracy.
+\end{enumerate}

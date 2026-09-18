@@ -6,8 +6,8 @@ from importlib import resources
 
 import pytest
 
-from labeling.cli import main
-from labeling.manual import paired_comparison, wilson
+from urteil.cli import main
+from urteil.manual import paired_comparison, wilson
 
 
 def test_manual_build_recomputes_saved_labels_offline(tmp_path, capsys):
@@ -36,13 +36,13 @@ def test_manual_build_recomputes_saved_labels_offline(tmp_path, capsys):
     assert len(studies["prompt"]["scores"]) == 4
     assert (output / "generated_simulation_plots.tex").is_file()
     assert (output / "generated_prompt_tables.tex").is_file()
-    assert not (tmp_path / ".labeling").exists()
+    assert not (tmp_path / ".urteil").exists()
     assert (output / "generated_prevalence.tex").is_file()
     manifest = json.loads((output / "build-manifest.json").read_text())
     assert manifest["model_execution"] is False
     for name, digest in manifest["files"].items():
         assert hashlib.sha256((output / name).read_bytes()).hexdigest() == digest
-    assert (output / "01-measurement.tex").read_bytes() == resources.files("labeling").joinpath(
+    assert (output / "01-measurement.tex").read_bytes() == resources.files("urteil").joinpath(
         "manual_content/01-measurement.tex"
     ).read_bytes()
     (output / "sentinel").write_text("preserve")
@@ -52,13 +52,13 @@ def test_manual_build_recomputes_saved_labels_offline(tmp_path, capsys):
 
 
 def test_manual_rejects_audit_destination(tmp_path, capsys):
-    assert main(["docs", "manual", "--output-dir", str(tmp_path / ".labeling/book")]) == 1
+    assert main(["docs", "manual", "--output-dir", str(tmp_path / ".urteil/book")]) == 1
     assert json.loads(capsys.readouterr().out)["errors"][0]["code"] == "protected_output"
-    assert not (tmp_path / ".labeling").exists()
+    assert not (tmp_path / ".urteil").exists()
 
 
 def test_manual_missing_tex_preserves_output_path(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr("labeling.manual.shutil.which", lambda _: None)
+    monkeypatch.setattr("urteil.manual.shutil.which", lambda _: None)
     output = tmp_path / "book"
     assert main(["docs", "manual", "--output-dir", str(output), "--pdf"]) == 1
     assert json.loads(capsys.readouterr().out)["errors"][0]["code"] == "missing_pdflatex"

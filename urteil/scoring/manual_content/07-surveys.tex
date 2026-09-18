@@ -1,0 +1,49 @@
+\chapter{Carry the rule into a survey}
+\label{chap:surveys}
+Urteil's local JSON scorer answers a narrow question: given these answers, what are the points and the class? Survey export carries the same intended rule into an EDSL artifact. It also introduces a distinction between collecting answers and scoring already structured cases.
+
+\section{Two survey modes}
+A \emph{scoring} survey contains two compute questions. Their names are \code{rudin_score} and \code{rudin_classification}; both use EDSL's \code{QuestionCompute} type. The survey reads rubric fields directly from a scenario. It is appropriate when someone has already encoded the answers.
+
+A \emph{respondent} survey asks the rubric questions first, then computes the score and class from those answers. It is appropriate when the answers must be collected through the survey. The person or model supplying an evidence judgment is still responsible for its meaning; a compute question only executes the scoring arithmetic.
+
+In current Urteil, \code{--mode} affects only \code{--format ep}. The \code{spec}, \code{edsl-py}, and \code{edsl-json} formats produce respondent-style question sequences regardless of that flag.
+
+\section{Exports executed by this book}
+These commands create a dependency-free JSON specification and Python source:
+\lstinputlisting{generated/export.sh}
+The JSON spec contains the question descriptions and compute templates. It is not itself a serialized EDSL Survey. The Python file imports EDSL when a user executes it. Writing that source does not require EDSL and does not run a survey. This is why the book can build offline with only scikit-learn as an optional Python dependency.
+
+\section{Create native EDSL artifacts}
+The following commands are optional handoff examples, not commands executed by the default book build. Install EDSL in your active environment first:
+\begin{lstlisting}
+python -m pip install 'urteil'
+urteil scoring export-survey grant/scorecard.json \
+  --format ep --mode respondent --output grant/respondent.ep
+urteil scoring export-survey startup-manual.json \
+  --format ep --mode scoring --output startup-scoring.ep
+urteil scoring export-scenarios train/sample_startups.csv \
+  --output startup-scenarios.ep
+\end{lstlisting}
+The \code{.ep} files contain serialized EDSL objects. The first survey asks grant questions; the second scores numeric startup scenario fields. The sample scenarios are the first five training cases, suitable for an integration check, not a statistical evaluation.
+
+Urteil's classification compute template recomputes the total from the inputs. It does not depend on the preceding compute answer being parsed as a particular numeric type. Both compute questions use the same rule specification.
+
+\section{Run a local scoring job explicitly}
+For the numeric startup CSV, Urteil can write a ready-to-run Python job:
+\begin{lstlisting}
+urteil scoring export-job startup-manual.json train/sample_startups.csv \
+  --format edsl-py --output startup-job.py
+python startup-job.py
+\end{lstlisting}
+The generated job loads scenarios, builds a compute-only survey, and invokes EDSL with remote inference and remote cache disabled. This optional runtime path requires a compatible EDSL installation. The book's builder does not execute it. Exporting a respondent survey does not collect answers from people or language models, and it does not publish anything.
+
+\section{Check parity on the answers you support}
+Before using a survey in a larger workflow, compare its outputs to local scoring for known cases, including values exactly at thresholds. Use canonical numeric 0/1 answers for yes/no questions and integer scale values. The local scorer recognizes strings such as \code{"yes"}, whereas exported templates use an integer filter; noncanonical strings need not agree across runtimes.
+
+With no thresholds, both the local scorer and exported compute templates return \code{negative}. Supply explicit thresholds to define useful decision bands.
+
+A short parity check should include a low-score case, a case at each threshold, and a case with multiple selected risks if checkbox questions are used. Compare labels as well as totals. Treat a difference as an integration error to resolve, not as harmless formatting.
+
+\section{Separate assessment from arithmetic}
+For an application narrative, one workflow might ask a reviewer to assign rubric answers, then apply the scorecard. Replacing the reviewer with a language model changes the assessment process, even if the point calculation stays fixed. Evaluate those extracted answers independently against the intended rubric. The synthetic examples in this book exercise arithmetic and fitting; they do not establish the accuracy of automated narrative assessment.

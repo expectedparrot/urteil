@@ -71,7 +71,7 @@ python examples/prompt_stability/prepare.py --variant prompt_original --project 
 
 The script never executes inference. Inspect the generated jobs, run the exact
 returned `ep` command after cost approval, and use its matching `record_after`
-command with `--label-source prompt_original_pilot`. Run `labeling next`, inspect
+command with `--label-source prompt_original_pilot`. Run `urteil next`, inspect
 the preview, approve the reviewed sample, then plan the full run with
 `--reuse-approved-sample`. After full-run approval, execute and record against that
 plan with `--label-source prompt_original`. Repeat for the other three source
@@ -81,9 +81,9 @@ existing prepared pilot.
 After all four sources are recorded:
 
 ```bash
-labeling metrics stability --question spam --sources prompt_original,prompt_reworded,prompt_directive,prompt_reversed
-labeling next
-labeling report context
+urteil metrics stability --question spam --sources prompt_original,prompt_reworded,prompt_directive,prompt_reversed
+urteil next
+urteil report context
 ```
 
 `analyze.py` reproduces this run's portable snapshot from its ignored local project,

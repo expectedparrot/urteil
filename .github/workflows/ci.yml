@@ -23,10 +23,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Install package and development dependencies
-        run: python -m pip install ".[dev]"
+        run: python -m pip install ".[dev,manual]"
 
       - name: Lint
-        run: ruff check labeling tests
+        run: ruff check urteil labeling tests
 
       - name: Test
         working-directory: ${{ runner.temp }}
@@ -46,9 +46,13 @@ jobs:
           sudo apt-get install -y texlive-latex-extra texlive-pictures texlive-fonts-recommended lmodern
       - name: Build manual from installed package without model execution
         working-directory: ${{ runner.temp }}
-        run: labeling docs manual --output-dir labeling-book --pdf
+        run: |
+          urteil docs manual --output-dir urteil-book --pdf
+          urteil scoring docs manual --output-dir scoring-book --without-fit --pdf
       - name: Preserve PDF and reproducible sources
         uses: actions/upload-artifact@v4
         with:
-          name: labeling-mathematical-manual
-          path: ${{ runner.temp }}/labeling-book
+          name: urteil-mathematical-manual
+          path: |
+            ${{ runner.temp }}/urteil-book
+            ${{ runner.temp }}/scoring-book

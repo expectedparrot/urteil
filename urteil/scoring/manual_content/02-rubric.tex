@@ -1,0 +1,54 @@
+\chapter{Turn a judgment into a rubric}
+\label{chap:rubric}
+Our small example screens applications for a pilot grant. Reviewers must distinguish a specific problem, credible evidence, implementation readiness, and delivery risks. Four questions cover these considerations, using all four question types that Urteil currently supports.
+
+\section{Define the answer before assigning points}
+A yes/no question should have a reproducible boundary. A scale should identify what changes between adjacent levels. A multiple-choice question should use mutually exclusive values; a checkbox question should allow more than one applicable condition.
+
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+Question & Kind & Stored answers\\
+\midrule
+Clear problem & \code{yes_no} & 0 or 1\\
+Evidence & \code{linear_scale} & Integers 0 through 4\\
+Readiness & \code{multiple_choice} & idea, pilot, ready\\
+Risks & \code{checkbox} & A list of selected values\\
+\bottomrule
+\end{tabular}
+\end{center}
+Use stable names such as \code{clear_problem}. These names connect rubric questions, CSV columns, answer JSON, and exported survey fields. Use valid Python-style identifiers for compatibility with generated templates. Display text can be more descriptive.
+
+The following commands are the commands executed by this book's build. Paths in all generated command listings are relative to the output directory. To replay them, use a fresh working directory, with Urteil installed. Reading the existing artifacts does not require replaying the commands.
+
+\lstinputlisting{generated/rubric.sh}
+
+\section{Calibration examples are annotations}
+An example such as \code{2=2::One relevant pilot} records an answer, an illustrative criterion score, and a rationale. It helps reviewers align their interpretation of an answer. It does not create a training observation, change a coefficient, or install an answer-to-points function. Both fitting and local scoring operate independently of these example annotations.
+
+This distinction matters when the eventual scorecard gives evidence a weight of 2. An evidence answer of 2 contributes 4 points even though its rubric example records \code{score: 2}. The rubric describes the evidence level; the scorecard determines its contribution. If a genuinely nonlinear answer-to-points mapping is intended, define it using \code{--point}, as in Chapter~\ref{chap:points}.
+
+An effective anchor includes the evidence that would justify the answer. For a score of 2, identify the kind of pilot and the unresolved uncertainty. For a score of 4, identify what counts as an independent replication in a relevant setting. The package stores these descriptions but does not check that a reviewer actually observed the evidence.
+
+\section{Represent categories and simultaneous risks}
+We next add readiness and delivery risks:
+\lstinputlisting{generated/choices.sh}
+The left side of each \code{label=value} option is display metadata. The right side is the stored answer used by the scorecard. Use \code{ready}, not \code{Ready}, when supplying local answer JSON for this example. Mappings are keyed by the stored values and are case sensitive.
+
+Checkbox answers in local JSON must be lists, for example \code{["staffing", "access"]}. A string containing commas is still a single string. Urteil's CSV scenario conversion parses scalar numbers but does not decode JSON lists embedded in cells. Prepare list-valued scenarios explicitly in Python when both risks must be passed to an EDSL scoring survey.
+
+\section{Inspect the rubric before fitting}
+\begin{lstlisting}
+urteil scoring rubric show grant/rubric.json
+\end{lstlisting}
+Inspect the question names, permitted values, examples, and thresholds. In a real project, two reviewers can score the same small set of cases independently, then compare disagreements criterion by criterion. Revise ambiguous wording before fitting: fitting cannot tell whether disagreement came from a vague question or a genuine difference in evidence.
+
+Treat a rubric change as a measurement change. Replacing ``has a pilot'' with ``has a paid pilot'' alters the input even if the field name stays the same. Preserve the old rubric with any old scorecards and record which wording produced each batch of answers.
+
+\section{Create versus draft}
+\code{rubric create} starts with no questions. This is the path used here. The separate \code{draft} command supplies generic questions and a starter threshold:
+\begin{lstlisting}
+urteil scoring draft "pilot grant triage" --outcome advance \
+  --output draft-rubric.json --humanize-output creator.json
+\end{lstlisting}
+The draft is a local template; it does not call a language model. Replace its generic signals with operational questions before using it. The optional humanize output is a payload for another tool, not a published survey.

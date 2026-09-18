@@ -8,8 +8,8 @@ import yaml
 from edsl import Agent, Jobs, Results
 from edsl.results import Result
 
-from labeling.cli import main
-from labeling.core import sha256_file
+from urteil.cli import main
+from urteil.core import sha256_file
 
 
 @pytest.fixture
@@ -31,10 +31,10 @@ def project(tmp_path, monkeypatch, cli):
     monkeypatch.chdir(tmp_path)
     Path("input.csv").write_text("id,text\n1,alpha\n2,beta\n3,gamma\n")
     cli("init", ".", "--csv", "input.csv", "--id-column", "id", "--columns-used", "text")
-    spec = yaml.safe_load(Path("labeling.yaml").read_text())
+    spec = yaml.safe_load(Path("urteil.yaml").read_text())
     spec["model"] = {"name": "test", "temperature": 0}
     spec["questions"] = [{"name": "label", "type": "multiple_choice", "prompt": "Relevant?", "fields": ["text"], "options": ["Yes", "No"]}]
-    Path("labeling.yaml").write_text(yaml.safe_dump(spec))
+    Path("urteil.yaml").write_text(yaml.safe_dump(spec))
     return tmp_path
 
 
@@ -48,9 +48,9 @@ def record_fixture(cli, plan, name):
 
 
 def variant(cli, name, prompt, reuse=False):
-    spec = yaml.safe_load(Path("labeling.yaml").read_text())
+    spec = yaml.safe_load(Path("urteil.yaml").read_text())
     spec["questions"][0]["prompt"] = prompt
-    Path("labeling.yaml").write_text(yaml.safe_dump(spec))
+    Path("urteil.yaml").write_text(yaml.safe_dump(spec))
     cli("generate", "--job", name)
     if reuse:
         cli("sample", "--n", "1")
@@ -64,7 +64,7 @@ def test_derive_prompts_models_and_reused_pilot_from_archives(project, cli):
     variant(cli, "a", "Relevant?", reuse=True)
     variant(cli, "b", "Is it relevant?", reuse=True)
     # Current spec can change; archived artifacts are the source of truth.
-    Path("labeling.yaml").write_text("questions: []\n")
+    Path("urteil.yaml").write_text("questions: []\n")
     result = cli("metrics", "stability", "--question", "label", "--sources", "a,b")
     assert result["summary"]["n"] == 3
     assert result["summary"]["verification"] == {"a": "archived_jobs_and_results", "b": "archived_jobs_and_results"}
@@ -84,9 +84,9 @@ def test_declared_prompt_cannot_override_actual_job(project, cli):
 
 def test_actual_temperature_difference_is_detected(project, cli):
     variant(cli, "a", "Relevant?")
-    spec = yaml.safe_load(Path("labeling.yaml").read_text())
+    spec = yaml.safe_load(Path("urteil.yaml").read_text())
     spec["model"]["temperature"] = 1
-    Path("labeling.yaml").write_text(yaml.safe_dump(spec))
+    Path("urteil.yaml").write_text(yaml.safe_dump(spec))
     variant(cli, "b", "Is it relevant?")
     cli("metrics", "stability", "--question", "label", "--sources", "a,b", error="incomparable_variants")
 
@@ -100,9 +100,9 @@ def test_changed_text_with_same_ids_is_detected(project, cli):
 
 def test_other_survey_questions_are_controls(project, cli):
     variant(cli, "a", "Relevant?")
-    spec = yaml.safe_load(Path("labeling.yaml").read_text())
+    spec = yaml.safe_load(Path("urteil.yaml").read_text())
     spec["questions"].append({"name": "extra", "type": "yes_no", "prompt": "Extra?", "fields": ["text"]})
-    Path("labeling.yaml").write_text(yaml.safe_dump(spec))
+    Path("urteil.yaml").write_text(yaml.safe_dump(spec))
     variant(cli, "b", "Is it relevant?")
     cli("metrics", "stability", "--question", "label", "--sources", "a,b", error="incomparable_variants")
 
@@ -142,9 +142,9 @@ def test_imported_labels_require_explicit_declarations(project, cli):
 
 def test_answer_order_can_change_without_changing_other_controls(project, cli):
     variant(cli, "a", "Relevant?")
-    spec = yaml.safe_load(Path("labeling.yaml").read_text())
+    spec = yaml.safe_load(Path("urteil.yaml").read_text())
     spec["questions"][0]["options"] = ["No", "Yes"]
-    Path("labeling.yaml").write_text(yaml.safe_dump(spec))
+    Path("urteil.yaml").write_text(yaml.safe_dump(spec))
     variant(cli, "b", "Relevant?")
     result = cli("metrics", "stability", "--question", "label", "--sources", "a,b")
     assert result["summary"]["unanimity"] == 1

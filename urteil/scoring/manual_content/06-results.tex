@@ -1,0 +1,21 @@
+\chapter{Read the results of this build}
+\label{chap:results}
+The tables in this chapter are generated from the saved artifacts. They are not values copied from a previous run. Package versions and hashes are recorded in \code{manifest.json}; the input draws are fixed by the seeds in Chapter~\ref{chap:learning}. Backend and numerical-library changes can still alter fitted coefficients or borderline predictions.
+
+\section{The prespecified manual benchmark}
+This table uses the 480-case test draw and the manual startup rule. The positive event is the synthetic \code{invest} label; the prediction is classification equal to \code{invest}.
+\input{generated/manual-results.tex}
+
+\input{generated/fit-results.tex}
+
+\section{How to interpret a change in accuracy}
+The manual and fitted scorecards have different origins. The manual rule uses illustrative weights. The fitted rule learns from the training draw, then inherits thresholds expressed on a different point scale. The tuned rule keeps its fitted weights and replaces its bands with a validation-selected binary threshold. Compare them with those distinctions in mind.
+
+A large improvement after threshold selection need not mean the underlying ranking changed. The tuned card has exactly the same point score as the fitted card; only the classification cutoff differs. Conversely, a change in the point budget can alter both score ties and rankings because coefficients are rounded.
+
+Inspect false positives and false negatives in \code{test-predictions.csv}. It records the row index in the test CSV, true label, manual score and class, fitted score and class, and tuned class. The numeric score is the same for the last two rules. Together with \code{test/synthetic_startups.csv}, these rows let a reader reconstruct individual errors.
+
+\section{Use the figures for diagnosis}
+In a fitted build, Urteil's \code{visualize} command also writes three SVG files under \code{figures}: weights, score distribution, and feature correlations. Those are companion artifacts for browser inspection. The PDF uses a TeX-rendered threshold curve, so it does not need an SVG conversion tool or shell escape.
+
+The visualizations use the training CSV. They describe that sample and its fitted rule. A coefficient plot is not a ranking of causal effects, and a training score histogram is not a held-out performance measure. The confusion counts above are the direct checks of the final classifications.

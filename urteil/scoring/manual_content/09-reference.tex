@@ -1,0 +1,71 @@
+\chapter{Artifacts and command reference}
+\section{What a build writes}
+All paths below are relative to the directory passed to \code{--output-dir}.
+\begin{description}
+\item[\code{manual.tex}, chapter files] Editable LaTeX source. Recompile from this directory with \code{pdflatex -no-shell-escape manual.tex} three times after editing prose.
+\item[\code{manual.pdf}] Compiled book, present when \code{--pdf} succeeds.
+\item[\code{generated/}] Executed command listings, computed tables, and version information included by the LaTeX source.
+\item[\code{grant/}] Incrementally constructed rubric, manual scorecard, sample answers and score, Markdown presentation, JSON survey spec, and respondent survey Python source.
+\item[\code{train/}, \code{validation/}, \code{test/}] Independent seeded startup draws, rubric, sample answers, and preview cases.
+\item[\code{startup-manual.json}] Prespecified startup benchmark with bands at 8 and 16.
+\item[\code{startup-fitted.json}] Fitted integer card with the original bands, present in a fitted build.
+\item[\code{startup-tuned.json}] Same fitted weights with one validation-selected invest threshold.
+\item[\code{startup-points-*.json}] Alternative budgets and their separately saved threshold-adjusted cards.
+\item[\code{threshold-sweep.json}] Candidate cutoffs and validation metrics for the main ten-point card.
+\item[\code{test-predictions.csv}] Case-level test predictions for the manual, original fitted, and tuned rules.
+\item[\code{results.json}] Machine-readable summaries used to render this book's results.
+\item[\code{commands.json}] Actual Urteil argument vectors and returned JSON envelopes. Python-side threshold selection is recorded separately in the sweep and results artifacts.
+\item[\code{manifest.json}] Python and modeling-library versions, split seeds and sizes, and SHA-256 hashes of pre-compilation build artifacts.
+\item[\code{figures/}] Training-data SVG diagnostics from \code{urteil scoring visualize} in a fitted build.
+\end{description}
+Fitted artifacts are absent when \code{--without-fit} is selected. The generated text says so explicitly. A compilation error retains sources and results together with the TeX logs for inspection.
+
+\section{CLI map}
+Canonical \code{urteil scoring} commands return Urteil JSON envelopes with \code{ok}, a command name, and data or errors. The deprecated \code{rudin} compatibility command retains its legacy \code{status/data} envelope. The top-level \code{--help} and command-specific help list all flags. Errors in command execution return a nonzero exit status; argument parsing is handled by argparse.
+\begin{description}
+\item[\code{rubric create}, \code{rubric show}] Start an empty rubric or inspect one.
+\item[\code{question add}] Append a typed question; duplicate question names are rejected.
+\item[\code{criterion example add}] Append an answer/score/rationale annotation to an existing question.
+\item[\code{threshold add}] Append a label and inclusive minimum score to a rubric. Use distinct minimums for unambiguous bands.
+\item[\code{scorecard create}] Build a manual card with \code{--weight}, \code{--point}, and optionally \code{--intercept}.
+\item[\code{fit}] Learn weights from a numeric-feature CSV and binary target. Optional modeling dependencies are required.
+\item[\code{score}, \code{present}] Score one answer object or render a Markdown rule.
+\item[\code{export-survey}] Write a spec, Python source, EDSL JSON, or an EDSL \code{.ep} Survey.
+\item[\code{export-scenarios}, \code{export-job}] Prepare a ScenarioList or scoring-job source/JSON.
+\item[\code{visualize}] Write SVG weight, score-distribution, and correlation diagnostics.
+\item[\code{example startup-investment}] Generate the synthetic rubric, data, and sample files with configurable row count and seed.
+\item[\code{configure}, \code{apply}] Turn a codebook into Urteil rating questions or score a saved label source with an audit trail.
+\item[\code{docs manual}] Run this worked study and export its book; optionally compile a PDF.
+\end{description}
+
+\chapter{Implementation details that affect interpretation}
+\section{Input coercion}
+Local weighted scoring converts booleans to 0/1, recognizes common yes/no strings, reads numeric strings, treats an unrecognized nonempty string as 1, and treats a list as its length. It then converts the value to an integer before multiplication. A scale answer of 2.9 therefore contributes as 2, not 2.9. These permissive conversions are not a substitute for input validation.
+
+Fitting uses the shared coercion helper but does not apply that final integer conversion to its feature matrix. Fractional inputs can therefore produce a discrepancy between what the backend fits and what the local card scores. The worked study avoids this issue by using integer inputs throughout.
+
+A categorical string is not automatically one-hot encoded by fitting. Unknown text commonly becomes 1; a checkbox CSV cell containing text is not converted into a list of categories. If categories must be learned, construct explicit numeric indicator columns and corresponding rubric questions before fitting. Manual answer-point maps are the native way to assign category-specific contributions without fitting.
+
+\section{Study ratings and legacy standalone scoring}
+Use \code{urteil scoring configure rubric.json --fields memo} in an initialized
+Urteil project to include criterion definitions and anchors in LLM prompts.
+Collect ratings through the ordinary sample, plan, execute, and record workflow.
+Then \code{urteil scoring apply scorecard.json --source SOURCE} computes scores
+locally, rejects missing or invalid required ratings, and archives contributions.
+Verified codebook or prompt changes require new ratings; new weights or thresholds
+can reuse the original ratings. Imported sources without a verified codebook carry
+an explicit warning. Read \code{urteil docs show scoring} for the full protocol.
+
+\section{Standalone validation is limited}
+The CLI checks some construction errors, including duplicate question names and manual weights referencing unknown questions. It does not enforce a full schema on every loaded JSON object, guarantee complete CSV feature columns, reject all out-of-range answers, or verify binary targets comprehensively. Missing feature columns during fitting default to zero. Check data before modeling.
+
+Use one weight per question, one map per question, and unique threshold cutoffs. Hand-edited JSON with duplicate entries can behave differently across scoring and export paths. The book uses canonical artifacts produced by the CLI.
+
+Manual \code{--weight} values and the card intercept are integers. Answer-specific points may be fractional, so a manual card can return a noninteger score despite the integer return annotation in the current scorer. The book's examples use integer points only. A legacy \code{FeatureWeight.intercept} field is serialized but is not used by scoring; use the card-level intercept.
+
+\section{Dependencies and reproducibility}
+Core rubric construction, manual scoring, specs, and source-code export need only Python. The \code{manual} extra adds scikit-learn for this book. The \code{modeling} extra adds both scikit-learn and imodels for general fitting. EDSL is a base dependency of urteil, used for native object construction and serialization; local scoring performs no model calls. PDF compilation is a separate system dependency.
+
+The book fixes seeds and backend selection. It records package versions but does not pin the solver's full execution environment. Small numerical changes may affect rounding or scores close to a boundary. Preserve an environment lockfile in projects requiring exact regeneration, and compare saved weights and predictions when updating dependencies.
+
+To review the implementation behind a claim, begin with \code{rubric.py} and \code{model.py} for the data structures, \code{fit.py} for fitting and integerization, \code{scoring.py} for local decisions, \code{export.py} for survey templates, and \code{manual.py} for this book's orchestration and evaluation. These are modules in the installed \code{urteil.scoring} package.

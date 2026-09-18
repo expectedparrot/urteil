@@ -21,8 +21,8 @@ passed.
 
 - Keep the user-facing command syntax simple enough for an agent to use
   reliably.
-- Store intermediate state in a hidden `.labeling/` directory.
-- Treat `.labeling/` as append-only: never overwrite prior run records,
+- Store intermediate state in a hidden `.urteil/` directory.
+- Treat `.urteil/` as append-only: never overwrite prior run records,
   samples, specs, or review artifacts.
 - Make each labeling decision traceable to an input dataset, spec, model
   configuration, prompt/survey code, and run.
@@ -56,7 +56,7 @@ Possible package/module name:
 python -m research_labeling
 ```
 
-The short `labeling` command is easier for agents and humans to use in project
+The short `urteil` command is easier for agents and humans to use in project
 directories.
 
 ## Output Contract
@@ -67,9 +67,9 @@ agents to parse and should include paths to any created artifacts.
 Human-readable output is opt-in:
 
 ```bash
-labeling status --human
-labeling inspect --human
-labeling preview latest --human
+urteil status --human
+urteil inspect --human
+urteil preview latest --human
 ```
 
 Default JSON shape:
@@ -80,16 +80,16 @@ Default JSON shape:
   "command": "inspect",
   "project_root": "/path/to/project",
   "created": [
-    ".labeling/datasets/profile_20260420T153122Z.json"
+    ".urteil/datasets/profile_20260420T153122Z.json"
   ],
   "artifacts": {
-    "dataset_profile": ".labeling/datasets/profile_20260420T153122Z.json"
+    "dataset_profile": ".urteil/datasets/profile_20260420T153122Z.json"
   },
   "warnings": [],
   "next": [
     {
-      "command": "labeling validate",
-      "reason": "Validate labeling.yaml before generating code."
+      "command": "urteil validate",
+      "reason": "Validate urteil.yaml before generating code."
     }
   ]
 }
@@ -121,14 +121,14 @@ long-running non-model work, progress events may be emitted as JSON Lines when
 A labeling project has two layers of files:
 
 1. Normal study files used for execution and final deliverables.
-2. Append-only `.labeling/` files used for state, provenance, samples, and
+2. Append-only `.urteil/` files used for state, provenance, samples, and
    review history.
 
 Example project:
 
 ```text
 my-study/
-  labeling.yaml
+  urteil.yaml
   Makefile
   data/
     uploaded/
@@ -145,7 +145,7 @@ my-study/
   writeup/
     report.md
     codebook.md
-  .labeling/
+  .urteil/
     events/
     datasets/
     specs/
@@ -171,13 +171,13 @@ my-study/
     manifests/
 ```
 
-## Append-Only `.labeling/`
+## Append-Only `.urteil/`
 
-The `.labeling/` directory is the durable audit log for the project. Commands
+The `.urteil/` directory is the durable audit log for the project. Commands
 may append new files, but should not edit or delete existing files.
 
-If a user changes `labeling.yaml`, the next CLI command should snapshot the new
-version into `.labeling/specs/` rather than mutate the previous snapshot.
+If a user changes `urteil.yaml`, the next CLI command should snapshot the new
+version into `.urteil/specs/` rather than mutate the previous snapshot.
 
 If a sample is regenerated, it should get a new sample ID rather than replacing
 the prior sample.
@@ -188,7 +188,7 @@ linked back to the prior queue.
 ### Directory Layout
 
 ```text
-.labeling/
+.urteil/
   events/
     20260420T153000Z_init.jsonl
     20260420T153122Z_inspect.jsonl
@@ -282,16 +282,16 @@ The CLI should follow these rules:
 - Create a new timestamped file or directory for every meaningful command.
 - Never overwrite existing timestamped artifacts.
 - Update only pointer files that are explicitly defined as mutable, such as
-  `.labeling/manifests/latest.json`.
-- Record every mutable pointer update as an event in `.labeling/events/`.
+  `.urteil/manifests/latest.json`.
+- Record every mutable pointer update as an event in `.urteil/events/`.
 - Prefer content hashes over implicit trust in file paths.
 
 Mutable pointer files are allowed because they make the project usable. They
 must be treated as indexes, not primary records.
 
-## Labeling Spec
+## Urteil Spec
 
-The CLI should use a human-editable `labeling.yaml` file as the primary task
+The CLI should use a human-editable `urteil.yaml` file as the primary task
 definition. The agent can generate or edit this file. The CLI validates and
 snapshots it.
 
@@ -368,22 +368,22 @@ postprocess:
 Create a project or initialize labeling metadata in an existing project.
 
 ```bash
-labeling init PROJECT --csv path/to/file.csv
-labeling init . --csv data/uploaded/job_posts.csv
+urteil init PROJECT --csv path/to/file.csv
+urteil init . --csv data/uploaded/job_posts.csv
 ```
 
 Suggested behavior:
 
 - Create standard study layout if missing.
 - Copy or register the CSV.
-- Create `.labeling/`.
-- Create a starter `labeling.yaml`.
+- Create `.urteil/`.
+- Create a starter `urteil.yaml`.
 - Record dataset hash and initial event.
 
 Options:
 
 ```bash
-labeling init PROJECT \
+urteil init PROJECT \
   --csv path/to/file.csv \
   --id-column posting_id \
   --copy-csv \
@@ -395,9 +395,9 @@ labeling init PROJECT \
 Profile the dataset and write an append-only profile.
 
 ```bash
-labeling inspect
-labeling inspect --csv data/uploaded/job_posts.csv
-labeling inspect --human
+urteil inspect
+urteil inspect --csv data/uploaded/job_posts.csv
+urteil inspect --human
 ```
 
 Suggested output:
@@ -436,11 +436,11 @@ Dataset records should include:
 - removed row IDs
 - changed row IDs when an ID column is available
 
-Diff outputs should be append-only records under `.labeling/datasets/`.
+Diff outputs should be append-only records under `.urteil/datasets/`.
 
 ### Draft
 
-Create or revise `labeling.yaml`.
+Create or revise `urteil.yaml`.
 
 ```bash
 labeling draft --task "Classify job posts that mention AI tools"
@@ -453,11 +453,11 @@ version could call an LLM, but that should be optional and explicit.
 
 ### Validate
 
-Validate `labeling.yaml` and generated project files.
+Validate `urteil.yaml` and generated project files.
 
 ```bash
-labeling validate
-labeling validate --strict
+urteil validate
+urteil validate --strict
 ```
 
 Validation checks:
@@ -478,7 +478,7 @@ Validation checks:
 
 ### Schema
 
-Inspect and compare label schemas derived from `labeling.yaml`. This is useful
+Inspect and compare label schemas derived from `urteil.yaml`. This is useful
 when prompts or category definitions change and prior labels must remain
 interpretable.
 
@@ -504,18 +504,18 @@ validates.
 
 ### Generate
 
-Generate normal project files from `labeling.yaml`.
+Generate normal project files from `urteil.yaml`.
 
 ```bash
-labeling generate
-labeling generate --job job_a
-labeling generate --dry-run
+urteil generate
+urteil generate --job job_a
+urteil generate --dry-run
 ```
 
 Suggested behavior:
 
 - Snapshot the current spec.
-- Generate `Jobs.ep` into `.labeling/generated/gen_TIMESTAMP/`.
+- Generate `Jobs.ep` into `.urteil/generated/gen_TIMESTAMP/`.
 - Copy it into `edsl_jobs/job_a/jobs.ep` unless `--dry-run` is used.
 - Refuse to overwrite an existing working artifact unless
   `--replace-generated` is passed.
@@ -529,11 +529,11 @@ Generate an execution plan for commands that the agent should run outside the
 CLI. The CLI does not execute model jobs directly.
 
 ```bash
-labeling plan sample --sample sample_20260420T153500Z_random_n20
-labeling plan sample --latest
-labeling plan full
-labeling plan incremental --rows new
-labeling plan incremental --rows changed
+urteil plan sample --sample sample_20260420T153500Z_random_n20
+urteil plan sample --latest
+urteil plan full
+urteil plan incremental --rows new
+urteil plan incremental --rows changed
 ```
 
 Default JSON output should include exact shell commands, working directories,
@@ -554,14 +554,14 @@ expected outputs, and preflight warnings:
   ],
   "record_after": {
     "cwd": ".",
-    "argv": ["labeling", "record", "run", "--kind", "full", "--results", "data/results.ep"]
+    "argv": ["urteil", "record", "run", "--kind", "full", "--results", "data/results.ep"]
   }
 }
 ```
 
 The agent can then run the returned command with normal shell tools. This keeps
 model execution explicit and outside the CLI while preserving a structured plan.
-Each plan should also be written to `.labeling/plans/` with a timestamped plan
+Each plan should also be written to `.urteil/plans/` with a timestamped plan
 ID.
 
 Incremental plans should be based on dataset diffs and should generate commands
@@ -577,19 +577,19 @@ that label only selected row IDs. Generated job code should support:
 Create a sample set without necessarily running model labeling.
 
 ```bash
-labeling sample --n 20
-labeling sample --strategy random --n 20
-labeling sample --strategy stratified --by department --n 50
-labeling sample --strategy keyword --terms "AI,ChatGPT,Copilot" --n 50
-labeling sample --strategy longest --field description --n 20
-labeling sample --strategy ids --ids-from data/uploaded/gold_labels.csv --id-column document_id
-labeling sample --strategy new-rows --n 30
-labeling sample --strategy balanced-rule --rule union_keywords --n 100
+urteil sample --n 20
+urteil sample --strategy random --n 20
+urteil sample --strategy stratified --by department --n 50
+urteil sample --strategy keyword --terms "AI,ChatGPT,Copilot" --n 50
+urteil sample --strategy longest --field description --n 20
+urteil sample --strategy ids --ids-from data/uploaded/gold_labels.csv --id-column document_id
+urteil sample --strategy new-rows --n 30
+urteil sample --strategy balanced-rule --rule union_keywords --n 100
 ```
 
 Suggested behavior:
 
-- Write sampled rows to `.labeling/samples/`.
+- Write sampled rows to `.urteil/samples/`.
 - Include sample strategy, seed, spec hash, and dataset hash.
 - Optionally write a project-visible copy to `data/cooked/sample_*.csv`.
 
@@ -602,9 +602,9 @@ labeling.
 Record outputs produced by agent-run code.
 
 ```bash
-labeling record run --kind sample --results <sample-results.ep> --plan <sample-plan.json>
-labeling record run --kind full --results <full-results.ep> --plan <full-plan.json>
-labeling record preview --run run_20260420T160000Z_sample --path data/cooked/sample_preview.csv
+urteil record run --kind sample --results <sample-results.ep> --plan <sample-plan.json>
+urteil record run --kind full --results <full-results.ep> --plan <full-plan.json>
+urteil record preview --run run_20260420T160000Z_sample --path data/cooked/sample_preview.csv
 ```
 
 Record behavior:
@@ -612,7 +612,7 @@ Record behavior:
 - With `--plan`, validate results against the originating job and rubric snapshot, including exact scenario contents, models, agents, and required question coverage.
 - Validate that expected output files exist.
 - Snapshot file hashes and metadata.
-- Copy or reference results in a new `.labeling/runs/run_TIMESTAMP_KIND/`.
+- Copy or reference results in a new `.urteil/runs/run_TIMESTAMP_KIND/`.
 - Load `Results.ep` and write canonical `normalized.csv` beside the run manifest.
 - Return `label_sources` for each model/agent/iteration, plus row count, question list, and coverage. A single-rater run also returns `label_source`.
 - Bind an explicit `--plan` and its hash; never infer provenance from the latest plan. Unplanned runs remain usable for analysis but cannot be approved for reuse.
@@ -625,11 +625,11 @@ perform the model execution itself.
 Example approval record:
 
 ```bash
-labeling approve sample
-labeling plan full --reuse-approved-sample
+urteil approve sample
+urteil plan full --reuse-approved-sample
 ```
 
-Approval records are appended to `.labeling/approvals/` and bind the sample run
+Approval records are appended to `.urteil/approvals/` and bind the sample run
 to the spec/model and dataset hashes. Reuse plans reject stale approvals, build
 Jobs only for remaining row IDs, and merge corresponding rater sources with
 explicit provenance. Each plan preserves its archived job and a unique results
@@ -640,10 +640,10 @@ path. Use the exact `commands[0].argv` and `record_after.argv` returned by that 
 Render compact results for user review.
 
 ```bash
-labeling preview latest
-labeling preview run_20260420T160000Z_sample
-labeling preview latest --human
-labeling preview latest --output data/cooked/sample_preview.md
+urteil preview latest
+urteil preview run_20260420T160000Z_sample
+urteil preview latest --human
+urteil preview latest --output data/cooked/sample_preview.md
 ```
 
 Default preview output should be JSON with source fields, answer fields, skipped
@@ -682,7 +682,7 @@ labeling review import data/cooked/review_decisions.csv
 labeling review summarize
 ```
 
-Imported review decisions should be appended to `.labeling/reviews/` and linked
+Imported review decisions should be appended to `.urteil/reviews/` and linked
 to the source queue.
 
 ### Rules
@@ -691,18 +691,18 @@ Create simple deterministic baseline labelers. Rules are useful for enriched
 sampling, model comparison, and sanity checks.
 
 ```bash
-labeling rule create union_keywords --field article_text --terms "union,collective bargaining,strike,organizing"
-labeling rule apply union_keywords
-labeling rule list
-labeling rule show union_keywords
+urteil rule create union_keywords --field article_text --terms "union,collective bargaining,strike,organizing"
+urteil rule apply union_keywords
+urteil rule list
+urteil rule show union_keywords
 ```
 
-Rule outputs should be appended under `.labeling/rules/` and may be imported as
+Rule outputs should be appended under `.urteil/rules/` and may be imported as
 labels from a rule rater:
 
 ```bash
 labeling rater add union_keywords --kind rule
-labeling labels import union_keywords .labeling/rules/rule_20260420T171300Z_union_keywords/labels.csv
+urteil labels import union_keywords .urteil/rules/rule_20260420T171300Z_union_keywords/labels.csv
 ```
 
 Rule manifests should record the rule definition, source dataset ID, output
@@ -749,7 +749,7 @@ labeling rater list
 Rater registry records should be append-only:
 
 ```text
-.labeling/raters/
+.urteil/raters/
   rater_20260420T155000Z_alice.json
   rater_20260420T155100Z_bob.json
   rater_20260420T155200Z_gpt_4_1.json
@@ -780,7 +780,7 @@ labeling assign create --raters alice,bob --from sample_20260420T153500Z_random_
 Assignment outputs should be appended:
 
 ```text
-.labeling/assignments/
+.urteil/assignments/
   assignment_20260420T160000Z.json
   assignment_20260420T160000Z_alice.csv
   assignment_20260420T160000Z_bob.csv
@@ -802,10 +802,10 @@ Import labels from raters. Imported labels should be normalized into a common
 long format regardless of the original CSV shape.
 
 ```bash
-labeling labels import alice data/review/alice_labels.csv
-labeling labels import bob data/review/bob_labels.csv
+urteil labels import alice data/review/alice_labels.csv
+urteil labels import bob data/review/bob_labels.csv
 # `record run` already exposed this Results.ep as a first-class source.
-labeling labels validate
+urteil labels validate
 ```
 
 Recommended normalized label shape:
@@ -825,7 +825,7 @@ source_file
 The append-only store should preserve the original import and a normalized copy:
 
 ```text
-.labeling/labels/
+.urteil/labels/
   import_20260420T163000Z_alice/
     manifest.json
     original.csv
@@ -843,18 +843,18 @@ or when a separate gold label file is available. Gold standards are used to
 assess raters, prompts, models, rules, and aggregate methods.
 
 ```bash
-labeling gold import data/uploaded/gold_labels.csv --id-column document_id
-labeling gold import data/uploaded/policies.csv --id-column document_id --label-columns privacy_risk_gold
-labeling gold validate latest
-labeling gold list
-labeling gold show latest
+urteil gold import data/uploaded/gold_labels.csv --id-column document_id
+urteil gold import data/uploaded/policies.csv --id-column document_id --label-columns privacy_risk_gold
+urteil gold validate latest
+urteil gold list
+urteil gold show latest
 ```
 
 Gold imports should normalize labels into the same long label shape used for
 raters while preserving the original file:
 
 ```text
-.labeling/gold/
+.urteil/gold/
   gold_20260420T164500Z_policy_risk/
     manifest.json
     original.csv
@@ -876,10 +876,10 @@ Gold standards should also be addressable as label sources:
 
 ```bash
 labeling rater add gold_policy_risk --kind gold
-labeling labels import gold_policy_risk .labeling/gold/gold_20260420T164500Z_policy_risk/normalized.csv
+urteil labels import gold_policy_risk .urteil/gold/gold_20260420T164500Z_policy_risk/normalized.csv
 ```
 
-If the gold labels live in the same CSV as the input data, `labeling.yaml` should
+If the gold labels live in the same CSV as the input data, `urteil.yaml` should
 be able to mark those columns as gold-only so generated prompts do not include
 them as scenario fields:
 
@@ -901,11 +901,11 @@ is useful when several human raters, models, rules, or adjudicated sources
 produce labels for the same rows and questions.
 
 ```bash
-labeling aggregate create --method majority-vote --raters alice,bob,charlie --question ticket_topic
-labeling aggregate create --method weighted-vote --raters alice,bob,model_candidate_v1 --weights alice=2,bob=2,model_candidate_v1=1
-labeling aggregate create --method unanimous --raters alice,bob --question mentions_ai
-labeling aggregate create --method priority --sources adjudicated,gold,majority_vote,model_candidate_v1
-labeling aggregate summarize latest
+urteil aggregate create --method majority-vote --raters alice,bob,charlie --question ticket_topic
+urteil aggregate create --method weighted-vote --raters alice,bob,model_candidate_v1 --weights alice=2,bob=2,model_candidate_v1=1
+urteil aggregate create --method unanimous --raters alice,bob --question mentions_ai
+urteil aggregate create --method priority --sources adjudicated,gold,majority_vote,model_candidate_v1
+urteil aggregate summarize latest
 ```
 
 Supported aggregation methods should include:
@@ -924,7 +924,7 @@ Supported aggregation methods should include:
 Aggregation should explicitly handle ties and missing labels:
 
 ```bash
-labeling aggregate create \
+urteil aggregate create \
   --method majority-vote \
   --raters alice,bob,charlie \
   --question ticket_topic \
@@ -948,7 +948,7 @@ Common missing-label policies:
 Aggregation outputs should be append-only:
 
 ```text
-.labeling/aggregations/
+.urteil/aggregations/
   aggregation_20260420T170200Z_majority_vote/
     manifest.json
     aggregated_labels.csv
@@ -978,7 +978,7 @@ metrics, adjudication, and export:
 
 ```bash
 labeling rater add majority_vote_v1 --kind aggregate
-labeling labels import majority_vote_v1 .labeling/aggregations/aggregation_20260420T170200Z_majority_vote/aggregated_labels.csv
+urteil labels import majority_vote_v1 .urteil/aggregations/aggregation_20260420T170200Z_majority_vote/aggregated_labels.csv
 ```
 
 ### Reliability
@@ -1010,7 +1010,7 @@ Suggested metrics:
 Reliability output should be appended:
 
 ```text
-.labeling/reliability/
+.urteil/reliability/
   reliability_20260420T170000Z/
     manifest.json
     summary.json
@@ -1048,11 +1048,11 @@ as reference truth. This is related to reliability, but the interpretation is
 different: one source is the target to match.
 
 ```bash
-labeling metrics classification --reference gold --candidate model_candidate_v1 --question privacy_risk
-labeling metrics classification --reference gold_policy_risk --candidate alice --question privacy_risk
-labeling metrics classification --reference adjudicated --candidate majority_vote_v1 --question mentions_ai
-labeling metrics classification --reference adjudicated --candidate model_candidate_v1 --questions mentions_ai,ticket_topic
-labeling metrics extraction --reference gold --candidate model_candidate_v1 --question ai_tools --match jaccard
+urteil metrics classification --reference gold --candidate model_candidate_v1 --question privacy_risk
+urteil metrics classification --reference gold_policy_risk --candidate alice --question privacy_risk
+urteil metrics classification --reference adjudicated --candidate majority_vote_v1 --question mentions_ai
+urteil metrics classification --reference adjudicated --candidate model_candidate_v1 --questions mentions_ai,ticket_topic
+urteil metrics extraction --reference gold --candidate model_candidate_v1 --question ai_tools --match jaccard
 ```
 
 Suggested classification metrics:
@@ -1072,13 +1072,13 @@ Suggested extraction metrics:
 - entity-level precision, recall, and F1
 - canonicalized-value precision, recall, and F1
 
-Metrics outputs should be appended under `.labeling/metrics/`.
+Metrics outputs should be appended under `.urteil/metrics/`.
 
 Gold-standard assessment should support per-rater summaries:
 
 ```bash
-labeling metrics assess-rater alice --against gold_policy_risk --questions privacy_risk
-labeling metrics assess-raters --raters alice,bob,model_candidate_v1 --against gold_policy_risk
+urteil metrics assess-rater alice --against gold_policy_risk --questions privacy_risk
+urteil metrics assess-raters --raters alice,bob,model_candidate_v1 --against gold_policy_risk
 ```
 
 Assessment outputs should report overall metrics, per-label metrics, confusion
@@ -1105,7 +1105,7 @@ Comparison outputs should identify:
 - whether the change is due to relabeling, schema evolution, adjudication, or
   canonicalization
 
-Comparison records should be appended under `.labeling/comparisons/`.
+Comparison records should be appended under `.urteil/comparisons/`.
 
 ### Adjudication
 
@@ -1123,7 +1123,7 @@ Adjudicated labels should be stored separately from original rater labels and
 used only when export explicitly requests them:
 
 ```bash
-labeling export --include-adjudicated-labels
+urteil export --include-adjudicated-labels
 ```
 
 Final exports may include:
@@ -1143,15 +1143,15 @@ label_mentions_ai_agreement_status
 Create final labeled data and supporting documentation.
 
 ```bash
-labeling export
-labeling export --include-review-decisions
-labeling export --include-adjudicated-labels
-labeling export --include-aggregates
-labeling export --final-label-source majority_vote_v1
-labeling export --apply-canonicalization
-labeling export --merge-history
-labeling export --versioned-labels
-labeling export --output data/cooked/labeled_results.csv
+urteil export
+urteil export --include-review-decisions
+urteil export --include-adjudicated-labels
+urteil export --include-aggregates
+urteil export --final-label-source majority_vote_v1
+urteil export --apply-canonicalization
+urteil export --merge-history
+urteil export --versioned-labels
+urteil export --output data/cooked/labeled_results.csv
 ```
 
 Suggested outputs:
@@ -1167,13 +1167,13 @@ Suggested outputs:
 
 ### Report handoff
 
-Generate bounded analytical inputs for the external report agent. Labeling does
+Generate bounded analytical inputs for the external report agent. Urteil does
 not own final prose, branding, or the canonical report path.
 
 ```bash
-labeling report context
-labeling report template
-labeling report package --format html
+urteil report context
+urteil report template
+urteil report package --format html
 ```
 
 Context sections:
@@ -1189,7 +1189,7 @@ Context sections:
 - files generated
 
 The optional package report defaults to
-`writeup/labeling_package_report.html`, never `writeup/report.html`.
+`writeup/urteil_package_report.html`, never `writeup/report.html`.
 
 ### Log
 
@@ -1206,8 +1206,8 @@ labeling log --since 2026-04-20
 Show the current project state.
 
 ```bash
-labeling next
-labeling status --human
+urteil next
+urteil status --human
 ```
 
 Suggested human output:
@@ -1223,18 +1223,18 @@ Full run: not started
 Open review queue: review_20260420T161000Z_queue.csv
 ```
 
-## Scenario 1: Simple Binary Labeling
+## Scenario 1: Simple Binary Urteil
 
 Goal: label job posts as mentioning AI or not.
 
 ```bash
-labeling init ai-jobs --csv ~/Downloads/job_posts.csv --id-column posting_id
+urteil init ai-jobs --csv ~/Downloads/job_posts.csv --id-column posting_id
 cd ai-jobs
-labeling inspect
+urteil inspect
 labeling draft --task "Label whether each job post explicitly mentions AI tools"
 ```
 
-The agent edits `labeling.yaml`:
+The agent edits `urteil.yaml`:
 
 ```yaml
 questions:
@@ -1251,32 +1251,32 @@ questions:
 Then:
 
 ```bash
-labeling validate
-labeling generate
-labeling sample --n 20
-labeling plan sample --latest
+urteil validate
+urteil generate
+urteil sample --n 20
+urteil plan sample --latest
 ```
 
 The agent runs the generated sample command, then records the produced results:
 
 ```bash
-labeling record run --kind sample --results <sample-results.ep> --plan <sample-plan.json>
-labeling preview latest --human
+urteil record run --kind sample --results <sample-results.ep> --plan <sample-plan.json>
+urteil preview latest --human
 ```
 
 After user approval:
 
 ```bash
-labeling approve full-run --message "User approved the sample labels."
-labeling plan full
+urteil approve full-run --message "User approved the sample labels."
+urteil plan full
 ```
 
 The agent runs the generated full-run command, then records and exports:
 
 ```bash
-labeling record run --kind full --results <full-results.ep> --plan <full-plan.json>
-labeling export
-labeling report context
+urteil record run --kind full --results <full-results.ep> --plan <full-plan.json>
+urteil export
+urteil report context
 ```
 
 ## Scenario 2: Screening Plus Extraction
@@ -1304,12 +1304,12 @@ questions:
 Workflow:
 
 ```bash
-labeling validate
-labeling generate
-labeling sample --strategy keyword --terms "AI,ChatGPT,Copilot,LLM" --n 30
-labeling plan sample --latest
-labeling record run --kind sample --results <sample-results.ep> --plan <sample-plan.json>
-labeling preview latest --human
+urteil validate
+urteil generate
+urteil sample --strategy keyword --terms "AI,ChatGPT,Copilot,LLM" --n 30
+urteil plan sample --latest
+urteil record run --kind sample --results <sample-results.ep> --plan <sample-plan.json>
+urteil preview latest --human
 labeling review create --from latest
 ```
 
@@ -1345,25 +1345,25 @@ questions:
 Workflow:
 
 ```bash
-labeling inspect
-labeling sample --strategy stratified --by product_area --n 50
-labeling plan sample --latest
-labeling record run --kind sample --results <sample-results.ep> --plan <sample-plan.json>
-labeling preview latest --human
+urteil inspect
+urteil sample --strategy stratified --by product_area --n 50
+urteil plan sample --latest
+urteil record run --kind sample --results <sample-results.ep> --plan <sample-plan.json>
+urteil preview latest --human
 ```
 
 If the user notices that "Account access" is too broad, the agent edits
-`labeling.yaml`, and the next validation snapshots a new spec:
+`urteil.yaml`, and the next validation snapshots a new spec:
 
 ```bash
-labeling validate
-labeling generate
-labeling sample --strategy random --n 50
-labeling plan sample --latest
-labeling record run --kind sample --results <sample-results.ep> --plan <sample-plan.json>
+urteil validate
+urteil generate
+urteil sample --strategy random --n 50
+urteil plan sample --latest
+urteil record run --kind sample --results <sample-results.ep> --plan <sample-plan.json>
 ```
 
-The first sample remains in `.labeling/samples/`; the revised sample and spec
+The first sample remains in `.urteil/samples/`; the revised sample and spec
 are appended.
 
 ## Scenario 4: Human Review and Final Export
@@ -1371,9 +1371,9 @@ are appended.
 Goal: label the full dataset, but require human review for uncertain rows.
 
 ```bash
-labeling approve full-run --message "User approved full run after reviewing sample."
-labeling plan full
-labeling record run --kind full --results <full-results.ep> --plan <full-plan.json>
+urteil approve full-run --message "User approved full run after reviewing sample."
+urteil plan full
+urteil record run --kind full --results <full-results.ep> --plan <full-plan.json>
 labeling review create --from latest --where "confidence < 0.7"
 ```
 
@@ -1382,7 +1382,7 @@ The user or agent fills in review columns in a copy of the queue:
 ```bash
 labeling review import data/cooked/review_decisions.csv
 labeling review summarize
-labeling export --include-review-decisions
+urteil export --include-review-decisions
 ```
 
 The final export should preserve both model labels and reviewed labels when
@@ -1396,32 +1396,32 @@ label_review_status
 label_review_notes
 ```
 
-## Scenario 5: Re-Labeling After Spec Revision
+## Scenario 5: Re-Urteil After Spec Revision
 
 Goal: update the label definition and re-run without losing the original labels.
 
 ```bash
-labeling status
+urteil status
 ```
 
-The agent edits `labeling.yaml`, then:
+The agent edits `urteil.yaml`, then:
 
 ```bash
-labeling validate
-labeling generate
-labeling sample --n 20
-labeling plan sample --latest
-labeling record run --kind sample --results <sample-results.ep> --plan <sample-plan.json>
-labeling preview latest --human
+urteil validate
+urteil generate
+urteil sample --n 20
+urteil plan sample --latest
+urteil record run --kind sample --results <sample-results.ep> --plan <sample-plan.json>
+urteil preview latest --human
 ```
 
 After approval:
 
 ```bash
-labeling approve full-run --message "User approved revised spec."
-labeling plan full
-labeling record run --kind full --results <full-results.ep> --plan <full-plan.json>
-labeling export --versioned-labels
+urteil approve full-run --message "User approved revised spec."
+urteil plan full
+urteil record run --kind full --results <full-results.ep> --plan <full-plan.json>
+urteil export --versioned-labels
 ```
 
 Versioned exports may include both generations of labels:
@@ -1432,7 +1432,7 @@ label_v2_mentions_ai
 label_current_mentions_ai
 ```
 
-The old run remains available in `.labeling/runs/`.
+The old run remains available in `.urteil/runs/`.
 
 ## Scenario 6: Inter-Rater Reliability
 
@@ -1442,7 +1442,7 @@ schema for a full run.
 ```bash
 labeling rater add alice --kind human
 labeling rater add bob --kind human
-labeling sample --strategy random --n 100
+urteil sample --strategy random --n 100
 labeling assign create --raters alice,bob --from latest --overlap 1.0
 ```
 
@@ -1450,31 +1450,31 @@ Alice and Bob label their assigned CSV files. Then the agent imports both sets
 of labels:
 
 ```bash
-labeling labels import alice data/review/alice_labels.csv
-labeling labels import bob data/review/bob_labels.csv
-labeling labels validate
+urteil labels import alice data/review/alice_labels.csv
+urteil labels import bob data/review/bob_labels.csv
+urteil labels validate
 labeling reliability --question mentions_ai --raters alice,bob
 ```
 
 If agreement is low, the agent inspects disagreements:
 
 ```bash
-labeling aggregate create --method majority-vote --raters alice,bob --question mentions_ai --tie-policy adjudication_required
+urteil aggregate create --method majority-vote --raters alice,bob --question mentions_ai --tie-policy adjudication_required
 labeling adjudication create --question mentions_ai --where disagreement
 ```
 
 The disagreement queue is used to revise the label definitions in
-`labeling.yaml`. The prior labels, reliability report, and adjudication queue
-remain in `.labeling/` as append-only records.
+`urteil.yaml`. The prior labels, reliability report, and adjudication queue
+remain in `.urteil/` as append-only records.
 
 If agreement is acceptable, the user can approve a full run:
 
 ```bash
-labeling approve full-run --message "Human rater agreement is acceptable."
-labeling plan full
-labeling record run --kind full --results <full-results.ep> --plan <full-plan.json>
-labeling export --include-adjudicated-labels --include-aggregates
-labeling report context
+urteil approve full-run --message "Human rater agreement is acceptable."
+urteil plan full
+urteil record run --kind full --results <full-results.ep> --plan <full-plan.json>
+urteil export --include-adjudicated-labels --include-aggregates
+urteil report context
 ```
 
 ## Scenario 7: Gold-Standard Assessment
@@ -1483,40 +1483,40 @@ Goal: assess a human rater or model against trusted labels already available in
 the dataset.
 
 ```bash
-labeling init policy-risk --csv data/uploaded/policies.csv --id-column document_id
+urteil init policy-risk --csv data/uploaded/policies.csv --id-column document_id
 cd policy-risk
-labeling inspect
-labeling gold import data/uploaded/policies.csv --id-column document_id --label-columns privacy_risk_gold
-labeling gold validate latest
+urteil inspect
+urteil gold import data/uploaded/policies.csv --id-column document_id --label-columns privacy_risk_gold
+urteil gold validate latest
 ```
 
-The agent edits `labeling.yaml` so `privacy_risk_gold` is marked as a gold
+The agent edits `urteil.yaml` so `privacy_risk_gold` is marked as a gold
 column and excluded from prompt fields. Then it generates code and runs the
 model only on the rows with gold labels:
 
 ```bash
-labeling validate
-labeling generate
-labeling sample --strategy ids --ids-from .labeling/gold/latest/normalized.csv --id-column document_id
-labeling plan sample --latest
-labeling record run --kind sample --results data/results.gold_eval.ep
+urteil validate
+urteil generate
+urteil sample --strategy ids --ids-from .urteil/gold/latest/normalized.csv --id-column document_id
+urteil plan sample --latest
+urteil record run --kind sample --results data/results.gold_eval.ep
 ```
 
 Register the model output as a candidate source and assess it:
 
 ```bash
 labeling rater add model_candidate_v1 --kind model
-# Use the label_source returned by `labeling record run` directly.
-labeling metrics classification --reference gold --candidate model_candidate_v1 --question privacy_risk
-labeling metrics assess-rater model_candidate_v1 --against gold --questions privacy_risk
+# Use the label_source returned by `urteil record run` directly.
+urteil metrics classification --reference gold --candidate model_candidate_v1 --question privacy_risk
+urteil metrics assess-rater model_candidate_v1 --against gold --questions privacy_risk
 ```
 
 If the rater is a human instead of a model:
 
 ```bash
 labeling rater add alice --kind human
-labeling labels import alice data/review/alice_policy_labels.csv
-labeling metrics assess-rater alice --against gold --questions privacy_risk
+urteil labels import alice data/review/alice_policy_labels.csv
+urteil metrics assess-rater alice --against gold --questions privacy_risk
 ```
 
 The assessment output should identify whether the rater is accurate enough for
@@ -1525,12 +1525,12 @@ revision.
 
 ## Open Questions
 
-- Should `labeling generate` copy files into the project by default, or only
-  write to `.labeling/generated/` until an explicit `apply` command?
+- Should `urteil generate` copy files into the project by default, or only
+  write to `.urteil/generated/` until an explicit `apply` command?
 - How should generated execution plans represent shell commands: `argv` arrays
   only, shell strings only, or both?
 - How should cost estimation be implemented for generated EDSL model runs?
-- Should `.labeling/manifests/latest.json` be the only mutable file, or should
+- Should `.urteil/manifests/latest.json` be the only mutable file, or should
   status indexes also be mutable?
 - Should human review queues be CSV-only, or should the CLI generate a simple
   HTML review page?
@@ -1558,5 +1558,5 @@ revision.
   always emit versioned label columns?
 - How should the CLI represent artifact aliases such as `latest`,
   `latest-recorded`, `previous`, and `current` in a JSON-first way?
-- Should canonicalization mappings live in `labeling.yaml`, separate mapping
+- Should canonicalization mappings live in `urteil.yaml`, separate mapping
   files, or both?

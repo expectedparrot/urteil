@@ -3,9 +3,9 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "research-labeling"
-version = "0.1.0"
-description = "Agent-first CLI for research data labeling workflows"
+name = "urteil"
+version = "0.2.0"
+description = "Agent-first rubric evaluation, LLM ratings, and auditable scoring"
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
 license = { file = "LICENSE" }
@@ -26,19 +26,23 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+modeling = ["scikit-learn", "imodels"]
+manual = ["scikit-learn"]
 dev = [
   "pytest>=8.0",
   "ruff>=0.6",
 ]
 
 [project.scripts]
-labeling = "labeling.cli:main"
+urteil = "urteil.cli:main"
+labeling = "urteil.compat:main"
 
 [tool.setuptools.packages.find]
-include = ["labeling*"]
+include = ["urteil*", "labeling*"]
 
 [tool.setuptools.package-data]
-labeling = ["docs_content/*.md", "manual_content/*.tex", "manual_content/*.csv", "manual_content/*.json"]
+urteil = ["docs_content/*.md", "manual_content/*.tex", "manual_content/*.csv", "manual_content/*.json"]
+"urteil.scoring" = ["manual_content/*.tex"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]

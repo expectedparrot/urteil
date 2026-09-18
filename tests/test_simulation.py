@@ -7,9 +7,9 @@ from statistics import fmean
 
 import pytest
 
-from labeling.cli import main
-from labeling.core import LabelingError
-from labeling.simulation import SCENARIOS, human_mean, make_frame, simulation_study, summarize_draws
+from urteil.cli import main
+from urteil.core import UrteilError
+from urteil.simulation import SCENARIOS, human_mean, make_frame, simulation_study, summarize_draws
 
 
 def test_exact_frame_counts_expose_high_accuracy_prevalence_bias():
@@ -73,5 +73,5 @@ def test_simulation_cli_preserves_outputs_and_records_design(tmp_path, capsys):
 
 @pytest.mark.parametrize("population,sizes,replicates", [(10, (2,), 10), (20, (1,), 10), (20, (21,), 10), (20, (2, 2), 10), (20, (2,), 1)])
 def test_bad_simulation_designs_fail(population, sizes, replicates):
-    with pytest.raises(LabelingError):
+    with pytest.raises(UrteilError):
         simulation_study(population, sizes, replicates)

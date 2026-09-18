@@ -11,8 +11,8 @@ from pathlib import Path
 from edsl import Results
 from prepare import call
 
-from labeling.core import load_spec, read_csv_rows, read_json, sha256_file, spec_dataset_path, write_csv_rows
-from labeling.sources import labels_for_source, load_all_normalized_labels
+from urteil.core import load_spec, read_csv_rows, read_json, sha256_file, spec_dataset_path, write_csv_rows
+from urteil.sources import labels_for_source, load_all_normalized_labels
 
 
 def analyze(project: Path, output: Path):

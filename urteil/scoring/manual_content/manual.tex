@@ -1,0 +1,70 @@
+\documentclass[11pt,oneside]{book}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,booktabs,array}
+\usepackage{microtype,graphicx}
+\usepackage{xcolor,listings}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\definecolor{RudinGreen}{HTML}{24664D}
+\definecolor{PaperGray}{HTML}{F4F6F5}
+\lstset{language=bash,basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{RudinGreen}\bfseries,commentstyle=\color{black!55},
+  stringstyle=\color{RudinGreen},breaklines=true,breakatwhitespace=true,
+  columns=fullflexible,keepspaces=true,showstringspaces=false,
+  frame=single,rulecolor=\color{black!15},backgroundcolor=\color{PaperGray}}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{.5em}
+\setlength{\emergencystretch}{3em}
+\setcounter{tocdepth}{1}
+\input{generated/version.tex}
+\title{A Score You Can Explain\\[.6em]\large Transparent Scoring from Rubric to Decision with Urteil}
+\author{The Urteil project}
+\date{First working edition --- September 2026\\Built with Urteil \RudinVersion}
+\begin{document}
+\frontmatter
+\maketitle
+\chapter*{How to use this book}
+This book develops a scoring system from its first question to an executable decision rule. It begins with a small pilot-grant rubric that can be checked by hand, then follows a larger startup-screening example through fitting, evaluation, and threshold selection. The objective is to make every step inspectable: what an answer means, how many points it contributes, how weights were obtained, and what evidence supports the resulting classification.
+
+\textbf{All cases, labels, and performance results in this book are synthetic.} The startup outcomes come from the package's mathematical generator. They are neither observed investment returns nor recommendations about companies. The grant example is an invented policy for allocating review attention. These examples demonstrate software behavior and an analysis workflow.
+
+The chapters combine conceptual explanations, mathematical definitions, and actual Urteil commands. Tables and the threshold figure are generated during the build; their inputs are saved alongside the book. The book does not need API credentials or remote inference. Its default build needs scikit-learn for the fitted examples, and PDF compilation needs a local TeX installation. EDSL export commands that require EDSL are described separately from the exports executed by the book.
+
+\section*{Build and inspect}
+From the repository root, install into a local environment and build:
+\begin{lstlisting}
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e '.[manual]'
+urteil scoring docs manual --output-dir build/manual --pdf
+\end{lstlisting}
+Use a new output directory for each build. This preserves previous results for comparison. Omit \code{--pdf} to generate the LaTeX sources, examples, and results without compiling. Use \code{--without-fit} to run the manual-point examples without modeling dependencies; the book will explicitly mark fitted results as absent. It will never substitute invented results for a skipped computation.
+
+\begin{lstlisting}
+urteil scoring docs manual --output-dir build/manual-core \
+  --without-fit --pdf
+\end{lstlisting}
+The PDF build uses \code{pdflatex} with shell escape disabled. Required TeX packages include Latin Modern, geometry, AMS math, booktabs, microtype, listings, PGFPlots, hyperref, and xurl. Three compilation passes resolve the contents and references. TeX logs are retained beside the source.
+
+Read Chapters 1--3 to build a manual scorecard. Chapters 4--6 develop and challenge fitted scores. Chapter 7 explains the survey handoff, and Chapter 8 describes how to maintain a rule. The appendices map the artifacts and record implementation details that affect interpretation.
+\tableofcontents
+\mainmatter
+\input{01-approach.tex}
+\input{02-rubric.tex}
+\input{03-points.tex}
+\input{04-learning.tex}
+\input{05-validation.tex}
+\input{06-results.tex}
+\input{07-surveys.tex}
+\input{08-maintenance.tex}
+\appendix
+\input{09-reference.tex}
+\backmatter
+\input{references.tex}
+\end{document}

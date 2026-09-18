@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from labeling.cli import main
-from labeling.core import read_csv_rows
+from urteil.cli import main
+from urteil.core import read_csv_rows
 
 
 @pytest.fixture
@@ -69,9 +69,9 @@ def test_join_preserves_original_fields_order_ids_and_unlabeled_rows(project, cl
 
 
 def test_entirely_unanswered_question_is_in_coverage(project, cli):
-    spec = yaml.safe_load(Path("labeling.yaml").read_text())
+    spec = yaml.safe_load(Path("urteil.yaml").read_text())
     spec["questions"].append({"name": "rationale", "type": "free_text", "prompt": "Why?", "fields": ["text"]})
-    Path("labeling.yaml").write_text(yaml.safe_dump(spec))
+    Path("urteil.yaml").write_text(yaml.safe_dump(spec))
     import_labels(cli, "alice", [("003", "Yes")])
     exported = cli("export", "--final-label-source", "alice")
     assert exported["coverage"]["labels_expected"] == 6
@@ -220,4 +220,4 @@ def test_multiple_questions_require_an_explicit_choice(project, cli):
         csv_file(f"{name}.csv", ["row_id", "topic", "urgency"], [("1", "A", "high")])
         cli("labels", "import", name, f"{name}.csv")
     cli("metrics", "classification", "--reference", "gold", "--candidate", "model", error="ambiguous_metric_question")
-    assert not list((project / ".labeling/metrics").iterdir())
+    assert not list((project / ".urteil/metrics").iterdir())

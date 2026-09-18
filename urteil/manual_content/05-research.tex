@@ -1,0 +1,212 @@
+\chapter{Design annotation as a measurement study}
+\section{What the literature changes}
+Empirical evidence shows that LLMs can perform annotation well on particular
+tasks \cite{gilardi}; practical guidance emphasizes explicit instructions and
+validation \cite{tornberg}. This supports evaluating a concrete rubric on the
+data of interest. It does not establish a universal ranking of humans and models.
+
+For research, the next question is what happens when those annotations become
+variables in a substantive analysis. Ludwig, Mullainathan, and Rambachan
+\cite{ludwig} distinguish prediction from estimation. Egami and coauthors
+\cite{egami} show how high prediction accuracy can coexist with biased estimates
+and invalid confidence intervals. Errors correlated with an explanatory variable
+can matter much more than their overall frequency suggests.
+
+Write a predicted outcome as $\widehat Y=Y+E$. In a simple regression with an
+intercept, the population slope using the predicted outcome satisfies
+\begin{equation}
+ \frac{\operatorname{Cov}(X,\widehat Y)}{\Var(X)}
+ = \frac{\operatorname{Cov}(X,Y)}{\Var(X)}
+   +\frac{\operatorname{Cov}(X,E)}{\Var(X)}.
+\end{equation}
+High classification accuracy alone does not bound the last term tightly enough
+to justify ignoring it. Errors in explanatory variables require their own
+analysis; this outcome-error identity is not a general regression correction.
+
+\section{Independent human judgments have distinct provenance}
+Schroeder, Roy, and Kabbara \cite{schroeder} find that presenting model suggestions
+can change human annotations and inflate subsequent evaluations using those
+assisted annotations as references. An independent validation design obtains
+human judgments before exposing model labels or rationales.
+
+Urteil's \code{validation sample} command archives the full prediction table
+before creating a review packet. The packet contains only selected input fields,
+row IDs, the rubric, and blank responses. The caller must inspect those fields
+and the rubric for embedded answers; filtering columns alone cannot guarantee
+blinding. Only the review packet should be shared with annotators.
+
+At import, record the annotation mode. The choices are
+\code{independent-human} and \code{model-assisted}, as well as
+\code{adjudicated} and \code{existing-reference}. These are declared properties
+of the annotation process, not facts the software can independently verify.
+Only the first is eligible for the corrected estimation command. All four can
+remain useful sources for descriptive comparisons.
+
+Independent judgments are still fallible. In subjective tasks, disagreement
+may encode perspective rather than noise \cite{davani}. Preserve per-rater
+labels and define whose judgments the measurement is intended to represent.
+The sampling intervals below do not measure uncertainty about that construct.
+
+\section{Prompt sensitivity is a separate experimental dimension}
+Meaning-preserving rewordings and reordered answer options can change labels;
+Barrie and coauthors \cite{barrie} study this as prompt stability. Keep the
+question, label meanings, model settings, and item text fixed when isolating
+prompt variation. Repeated unchanged prompts instead measure repeatability;
+different models change another factor. Vary wording and option order separately
+if the purpose is to attribute effects to either one.
+
+For an item labeled by all $R$ variants, let $c_{ik}$ count votes for category $k$.
+Urteil reports the following descriptive quantities:
+\begin{align}
+ U_i &= \ind\{\max_k c_{ik}=R\},\\
+ V_i &= 1-\frac{\max_k c_{ik}}{R},\\
+ A_i &= \frac{\sum_k c_{ik}(c_{ik}-1)}{R(R-1)}.
+\end{align}
+They are unanimity, variation ratio, and agreement across unordered variant
+pairs. For labels A, A, B, these equal $0$, $1/3$, and $1/3$. Summary values
+average over the same complete items. Incomplete items retain their labels and
+missing-source counts, but receive no item stability score. A single available
+label must not masquerade as agreement among a complete panel.
+
+\code{metrics stability} implements these transparent diagnostics, not the
+published Prompt Stability Score (PSS). Verified sources supply prompt and model
+metadata directly from archived jobs and results; imported sources require
+explicit declarations. Agreement
+remains distinct from accuracy. For paired judgments of generated answers, the
+LLM-as-judge literature also identifies position and verbosity effects
+\cite{zheng}; their importance for a particular annotation task is empirical.
+
+\chapter[Correct population estimates]{Correct population estimates with a probability sample}
+\section{A fixed-frame generalized difference estimator}
+Let the target be a fixed dataset of $N$ items. For each item, fix a prediction
+$f_i$ before drawing the validation sample. Let $y_i$ denote the reference
+judgment under a fixed rubric and define
+\begin{equation}
+ \mu_N=\frac1N\sum_{i=1}^N y_i,\qquad e_i=y_i-f_i.
+\end{equation}
+Draw $S$ by simple random sampling without replacement, with fixed size $n$.
+Each item has inclusion probability $\pi_i=n/N$. The estimator is
+\begin{equation}\label{eq:difference}
+ \widehat\mu_{\rm diff}=\frac1N\sum_{i=1}^N f_i
+                       +\frac1n\sum_{i\in S}(y_i-f_i).
+\end{equation}
+The first term is known for the entire frame. The second estimates its average
+error. For a category $k$, use $y_i=\ind\{\text{reference}_i=k\}$ and
+$f_i=\ind\{\text{prediction}_i=k\}$ to estimate class prevalence.
+
+The randomization is the selection of $S$. Since
+$\E_S[\ind\{i\in S\}]=n/N$,
+\begin{equation}
+ \E_S[\widehat\mu_{\rm diff}]
+ = \overline f_N+\frac1n\sum_i\frac nN e_i
+ = \overline f_N+\overline e_N=\mu_N.
+\end{equation}
+Thus biased model predictions do not themselves create design bias. Fixed
+predictions are essential: tuning a prompt after examining these references can
+make the residuals depend on the selected sample and invalidate this argument.
+Incomplete annotation also breaks the stated design if difficult items are
+silently dropped.
+
+\section{Relation to PPI and design-based supervised learning}
+Prediction-powered inference \cite{ppi} combines predictions with reference
+observations to support statistical inference. A mean estimator in its separate
+labeled/unlabeled-sample setting is
+\begin{equation}
+ \widehat\mu_{\rm PPI}=\frac1M\sum_{i=1}^M f(X_i^U)
+       +\frac1n\sum_{j=1}^n\{Y_j^L-f(X_j^L)\}.
+\end{equation}
+The population and sampling assumptions determine the variance calculation.
+In particular, its random unlabeled sample contributes uncertainty; Urteil's
+full archived frame in Equation~\ref{eq:difference} is fixed.
+
+Design-based supervised learning \cite{egami} supplies a broader framework for
+using imperfect predicted variables in downstream analysis. With known unequal
+inclusion probabilities, a related mean correction has the form
+\begin{equation}
+ \overline f_N+\frac1N\sum_{i\in S}\frac{y_i-f_i}{\pi_i}.
+\end{equation}
+Its variance depends on the sampling design, including joint inclusion
+probabilities. Urteil currently implements only fixed-size SRS means and
+class prevalences. It does not implement weighted designs, regression correction,
+cross-fitting, or optimized PPI weights. These equations describe the relationship
+to the literature rather than claiming the full frameworks are implemented.
+
+\section{Estimated variance and a conservative confidence interval}
+Let $\overline e_S$ be the sample residual mean and
+\begin{equation}
+ s_e^2=\frac{1}{n-1}\sum_{i\in S}(e_i-\overline e_S)^2.
+\end{equation}
+For SRS with $n\ge2$, an unbiased estimator of design variance is
+\begin{equation}
+ \widehat{\Var}_S(\widehat\mu_{\rm diff})
+       =\left(1-\frac nN\right)\frac{s_e^2}{n}.
+\end{equation}
+The finite-population correction follows because sampling without replacement
+reduces uncertainty, reaching zero when the entire frame is annotated.
+With enough residual variation and an appropriate finite-population normal
+approximation, one can use $\widehat\mu_{\rm diff}\pm z\,\widehat{\rm SE}$.
+Urteil exposes this as an \emph{approximate} interval. Zero observed residual
+variance in a noncensus sample suppresses this interval, because a sample with
+no errors does not establish perfect population predictions.
+
+For an alternative that does not estimate variance, declare bounds
+$y_i,f_i\in[L,U]$ that apply throughout the frame. Then
+$e_i\in[-(U-L),U-L]$. Hoeffding's inequality for sampling without replacement
+\cite{hoeffding} gives
+\begin{equation}
+ \Pr_S\{|\overline e_S-\overline e_N|\ge t\}
+ \le 2\exp\left\{-\frac{nt^2}{2(U-L)^2}\right\}.
+\end{equation}
+Set the right side to $\alpha$ to obtain half-width
+\begin{equation}
+ h=(U-L)\sqrt{\frac{2\log(2/\alpha)}{n}}.
+\end{equation}
+The default reported confidence set is
+$[\widehat\mu_{\rm diff}-h,\widehat\mu_{\rm diff}+h]\cap[L,U]$.
+This bound is conservative and may be wide. At a census, use the exact reference
+mean instead. The untruncated point estimate can fall outside $[L,U]$; Urteil
+retains it with a warning to preserve the distinction between the estimator and
+the known parameter space. An empty intersection is represented explicitly.
+
+These are fixed-sample statements. Bounds chosen from the observed sample,
+selective stopping, human error, or transport to a different population are
+not covered. In particular, the prevalence of spam in our balanced 100-message
+frame is not the prevalence of spam among incoming messages.
+
+\section{An offline arithmetic illustration}
+For teaching, take the saved GPT-4o mini predictions on the 100-message frame,
+draw 20 row IDs by SRS with seed 1729, and reveal their existing corpus labels.
+The following table is regenerated by the same mean estimator used by the CLI:
+
+\begin{center}
+\input{generated_validation.tex}
+\end{center}
+
+This is a retrospective calculation using an existing benchmark, not newly
+collected independent human validation. The complete frame reference mean is
+known here and included as a check. The calculations file retains selected IDs,
+the seed, and that provenance distinction. The production estimation command
+does not accept \code{existing-reference} imports as independent validation.
+
+\section{Commands and auditable evidence}
+\begin{lstlisting}
+urteil docs show literature
+urteil docs show validation
+urteil validation sample --candidate full_run \
+  --question topic --n 100 --seed 1729
+urteil next
+# Give only the returned review packet to the annotator.
+# Import the completed packet with the returned sample path.
+urteil validation import .urteil/validation/sample_<id> \
+  --path data/review/sample_<id>/review.csv \
+  --rater alice_validation --annotation-mode independent-human
+urteil estimate prevalence \
+  --sample .urteil/validation/sample_<id> \
+  --reference alice_validation --positive-label Sports
+urteil next
+urteil report context
+\end{lstlisting}
+For a numeric rubric, use \code{estimate mean} with declared \code{--lower}
+and \code{--upper} bounds. Estimates remain bound to their archived frame even
+if the working dataset or rubric later changes. The report handoff includes
+sampling assumptions and provenance alongside the numbers.

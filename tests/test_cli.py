@@ -7,8 +7,8 @@ import yaml
 from edsl import Agent, Jobs, Model, QuestionFreeText, Results, Scenario, Survey
 from edsl.results import Result
 
-import labeling.cli as labeling_cli
-from labeling.cli import main
+import urteil.cli as urteil_cli
+from urteil.cli import main
 
 
 def run_cli(capsys, argv: list[str]) -> dict:
@@ -51,7 +51,7 @@ def test_init_validate_generate_sample_plan_record_preview(tmp_path, monkeypatch
 
     result = run_cli(capsys, ["init", str(project), "--csv", str(source), "--id-column", "id", "--copy-csv"])
     assert result["ok"] is True
-    assert (project / "labeling.yaml").exists()
+    assert (project / "urteil.yaml").exists()
 
     monkeypatch.chdir(project)
     result = run_cli(capsys, ["validate"])
@@ -103,7 +103,7 @@ def test_record_run_requires_results_ep(tmp_path, monkeypatch, capsys):
 def test_validate_rejects_unknown_columns(tmp_path, monkeypatch, capsys):
     write(tmp_path / "input.csv", "id,text\n1,alpha\n")
     write(
-        tmp_path / "labeling.yaml",
+        tmp_path / "urteil.yaml",
         yaml.safe_dump(
             {
                 "dataset": {"path": "input.csv", "id_column": "id", "columns_used": ["missing"]},
@@ -139,7 +139,7 @@ def test_init_allows_explicit_prompt_columns(tmp_path, capsys):
         ],
     )
 
-    spec = yaml.safe_load((project / "labeling.yaml").read_text())
+    spec = yaml.safe_load((project / "urteil.yaml").read_text())
     assert spec["dataset"]["columns_used"] == ["text"]
 
 
@@ -162,7 +162,7 @@ def test_init_can_add_synthetic_row_id_and_warn_on_label_columns(tmp_path, capsy
     )
 
     assert any("Likely label columns" in warning for warning in result["warnings"])
-    spec = yaml.safe_load((project / "labeling.yaml").read_text())
+    spec = yaml.safe_load((project / "urteil.yaml").read_text())
     assert spec["dataset"]["id_column"] == "row_id"
     assert spec["dataset"]["columns_used"] == ["text"]
     assert "row_id,species,text" in (project / "data/uploaded/input_with_row_id.csv").read_text()
@@ -170,7 +170,7 @@ def test_init_can_add_synthetic_row_id_and_warn_on_label_columns(tmp_path, capsy
 
 def test_labels_majority_vote_metrics_and_export(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
-    (tmp_path / ".labeling").mkdir()
+    (tmp_path / ".urteil").mkdir()
     write(tmp_path / "alice.csv", "row_id,topic\n1,A\n2,B\n3,A\n")
     write(tmp_path / "bob.csv", "row_id,topic\n1,A\n2,A\n3,A\n")
     write(tmp_path / "gold.csv", "row_id,topic\n1,A\n2,B\n3,B\n")
@@ -302,20 +302,20 @@ def test_recorded_results_are_first_class_sources_and_report_handoff(tmp_path, m
     context = run_cli(capsys, ["report", "context"])
     assert context["context"]["label_sources"][0]["id"] in {"full_run", "human_gold"}
     template = run_cli(capsys, ["report", "template"])
-    assert template["artifacts"]["template"] == "writeup/labeling_report_template.md"
+    assert template["artifacts"]["template"] == "writeup/urteil_report_template.md"
     package_report = run_cli(capsys, ["report", "package"])
-    assert package_report["artifacts"]["report"] == "writeup/labeling_package_report.html"
+    assert package_report["artifacts"]["report"] == "writeup/urteil_package_report.html"
     assert not (project / "writeup/report.html").exists()
 
     status = run_cli(capsys, ["next"])
     assert status["readiness"]["metrics"] is True
     assert {item["id"] for item in status["label_sources"]} >= {"full_run", "human_gold"}
-    assert any(item["argv"][:3] == ["labeling", "report", "context"] for item in status["next"])
+    assert any(item["argv"][:3] == ["urteil", "report", "context"] for item in status["next"])
 
 
 def test_empty_metrics_fail_without_artifact(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
-    (tmp_path / ".labeling").mkdir()
+    (tmp_path / ".urteil").mkdir()
     write(tmp_path / "gold.csv", "row_id,label\n1,Yes\n")
     write(tmp_path / "candidate.csv", "row_id,other\n2,No\n")
     run_cli(capsys, ["labels", "import", "gold", "gold.csv"])
@@ -330,7 +330,7 @@ def test_empty_metrics_fail_without_artifact(tmp_path, monkeypatch, capsys):
     assert code == 1
     assert result["errors"][0]["code"] == "empty_metric_comparison"
     assert result["errors"][0]["available_label_sources"]
-    assert not list((tmp_path / ".labeling/metrics").glob("classification_*"))
+    assert not list((tmp_path / ".urteil/metrics").glob("classification_*"))
 
 
 def test_full_plan_reuses_approved_sample_and_merges_provenance(tmp_path, monkeypatch, capsys):
@@ -342,7 +342,7 @@ def test_full_plan_reuses_approved_sample_and_merges_provenance(tmp_path, monkey
     run_cli(capsys, ["validate"])
     run_cli(capsys, ["generate"])
     sample = run_cli(capsys, ["sample", "--n", "1", "--seed", "7"])
-    _, sample_rows = labeling_cli.read_csv_rows(project / sample["artifacts"]["sample"])
+    _, sample_rows = urteil_cli.read_csv_rows(project / sample["artifacts"]["sample"])
     sample_row = sample_rows[0]
     sample_plan = run_cli(capsys, ["plan", "sample", "--latest"])
     write_results_ep(
@@ -360,7 +360,7 @@ def test_full_plan_reuses_approved_sample_and_merges_provenance(tmp_path, monkey
     remaining_jobs = Jobs.load(str(project / plan["reuse_approved_sample"]["remaining_jobs"]))
     assert len(remaining_jobs.scenarios) == 2
 
-    _, remaining_rows = labeling_cli.read_csv_rows(project / plan["reuse_approved_sample"]["remaining_csv"])
+    _, remaining_rows = urteil_cli.read_csv_rows(project / plan["reuse_approved_sample"]["remaining_csv"])
     write_results_ep(
         project / "data/results.ep",
         [{"id": row["id"], "text": row["text"], "label": "No"} for row in remaining_rows],

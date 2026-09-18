@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="A practical tutorial for auditable LLM-assisted data labeling with Labeling and EDSL.">
-  <title>Labeling — an auditable LLM-as-rater workflow</title>
+  <meta name="description" content="A practical tutorial for auditable LLM-assisted data labeling with Urteil and EDSL.">
+  <title>Urteil — an auditable LLM-as-rater workflow</title>
   <style>
     :root{--ink:#18332a;--muted:#62736d;--paper:#f4f3ec;--card:#fffef9;--green:#397a4f;--dark:#173c29;--lime:#cce8a5;--line:#d8ddd7;--code:#14261f}
     *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.65 ui-sans-serif,system-ui,-apple-system,sans-serif}
@@ -20,15 +20,16 @@
   </style>
 </head>
 <body>
-<nav aria-label="Tutorial contents"><a href="#start">Start</a><a href="#spec">Define</a><a href="#jobs">Build Jobs</a><a href="#sample">Sample</a><a href="#full">Full run</a><a href="#quality">Quality</a><a href="#recover">Recover</a><a href="manual.pdf">Math manual (PDF)</a></nav>
+<nav aria-label="Tutorial contents"><a href="#start">Start</a><a href="#spec">Define</a><a href="#jobs">Build Jobs</a><a href="#sample">Sample</a><a href="#full">Full run</a><a href="#quality">Quality</a><a href="#scoring">Scoring</a><a href="#recover">Recover</a><a href="manual.pdf">Math manual (PDF)</a><a href="scoring-manual.pdf">Scoring manual (PDF)</a></nav>
 <main>
+<p><strong>Urteil, formerly Labeling.</strong> Existing commands and project files remain supported. Use <code>urteil</code> for new work; run <code>urteil docs show rename</code> for transition details.</p>
   <header id="start">
-    <div><div class="eyebrow">Expected Parrot · Worked tutorial</div><h1>Label with an audit trail.</h1><p class="lede">Turn a CSV and a labeling rubric into inspectable EDSL Jobs, review a low-cost sample, and preserve every result and decision without hiding model execution.</p></div>
+    <div><div class="eyebrow">Expected Parrot · Worked tutorial</div><h1>Evaluate with an audit trail.</h1><p class="lede">Turn a CSV and a labeling rubric into inspectable EDSL Jobs, review a low-cost sample, and preserve every result and decision without hiding model execution.</p></div>
     <img src="assets/labeling-parrot.png" alt="A green parrot using a labeling gun beside the letter E">
   </header>
 
   <div class="loop">
-    <div class="step"><b>1 · Define</b>Write an explicit rubric in <code>labeling.yaml</code>.</div>
+    <div class="step"><b>1 · Define</b>Write an explicit rubric in <code>urteil.yaml</code>.</div>
     <div class="step"><b>2 · Build</b>Create a portable, inspectable <code>Jobs.ep</code>.</div>
     <div class="step"><b>3 · Run</b>Approve the plan and hand the job to <code>ep</code>.</div>
     <div class="step"><b>4 · Verify</b>Preview, compare, aggregate, export, and report.</div>
@@ -36,25 +37,25 @@
 
   <section>
     <h2>Install and orient</h2>
-    <pre><code>pip install "git+https://github.com/expectedparrot/labeling.git"
+    <pre><code>pip install "git+https://github.com/expectedparrot/urteil.git"
 
-labeling docs show getting-started
-labeling --help</code></pre>
-    <p>Labeling owns study definition and provenance. <span class="pill">Labeling never runs model jobs</span> Execution belongs exclusively to the <code>ep</code> CLI.</p>
+urteil docs show getting-started
+urteil --help</code></pre>
+    <p>Urteil owns study definition and provenance. <span class="pill">Urteil never runs model jobs</span> Execution belongs exclusively to the <code>ep</code> CLI.</p>
   </section>
 
   <section id="spec">
     <h2>1. Initialize a project</h2>
     <p>Suppose <code>comments.csv</code> contains <code>comment_id</code> and <code>comment_text</code>. Keep a stable row ID, expose only task-relevant fields, and hide any existing labels that could leak the answer.</p>
-    <pre><code>labeling init comments-labeling \
+    <pre><code>urteil init comments-labeling \
   --csv data/comments.csv \
   --id-column comment_id \
   --columns-used comment_text \
   --copy-csv
 
 cd comments-labeling
-labeling inspect</code></pre>
-    <p>Edit <code>labeling.yaml</code> so every question has one clear judgment and an operational rubric:</p>
+urteil inspect</code></pre>
+    <p>Edit <code>urteil.yaml</code> so every question has one clear judgment and an operational rubric:</p>
     <pre><code>questions:
   - name: stance
     type: multiple_choice
@@ -73,10 +74,10 @@ model:
 
   <section id="jobs">
     <h2>2. Validate and build the full job</h2>
-    <pre><code>labeling validate
-labeling generate
+    <pre><code>urteil validate
+urteil generate
 ep inspect edsl_jobs/job_a/jobs.ep</code></pre>
-    <p><code>labeling generate</code> constructs an EDSL Survey, ScenarioList, and ModelList and serializes them together as <code>edsl_jobs/job_a/jobs.ep</code>. It does not contact a model provider. Inspect the artifact before execution.</p>
+    <p><code>urteil generate</code> constructs an EDSL Survey, ScenarioList, and ModelList and serializes them together as <code>edsl_jobs/job_a/jobs.ep</code>. It does not contact a model provider. Inspect the artifact before execution.</p>
     <table><thead><tr><th>Tool</th><th>Responsibility</th></tr></thead><tbody>
       <tr><td><code>labeling</code></td><td>Validate the study, build Jobs, sample, plan, record, preview, evaluate, aggregate, export, and report.</td></tr>
       <tr><td><code>ep</code></td><td>Inspect costs and execute a reviewed Jobs artifact, producing a portable Results artifact.</td></tr>
@@ -86,11 +87,11 @@ ep inspect edsl_jobs/job_a/jobs.ep</code></pre>
 
   <section id="sample">
     <h2>3. Sample before spending at scale</h2>
-    <pre><code>labeling sample --n 30 --strategy random
-labeling plan sample --latest</code></pre>
+    <pre><code>urteil sample --n 30 --strategy random
+urteil plan sample --latest</code></pre>
     <p>The sample command preserves a portable Jobs artifact. Inspect the plan's <code>commands[0].argv</code> and obtain approval before model execution. Run that exact command, then <code>record_after.argv</code>, which includes the originating <code>--plan</code>. Each plan has a unique results path.</p>
-    <pre><code>labeling preview latest --human
-labeling approve sample</code></pre>
+    <pre><code>urteil preview latest --human
+urteil approve sample</code></pre>
     <div class="grid">
       <div class="card"><h3>Revise when</h3><p>Options overlap, rationales reveal inconsistent interpretations, leakage is visible, or important edge cases are missing.</p></div>
       <div class="card"><h3>Scale when</h3><p>The rubric behaves consistently, ambiguous rows are handled intentionally, and the user approves the full-run plan.</p></div>
@@ -99,42 +100,51 @@ labeling approve sample</code></pre>
 
   <section id="full">
     <h2>4. Run the full dataset</h2>
-    <pre><code>labeling plan full --reuse-approved-sample</code></pre>
+    <pre><code>urteil plan full --reuse-approved-sample</code></pre>
     <p>The returned plan has <code>requires_user_approval: true</code>. After explicit approval, run its exact command:</p>
     <p>Execute <code>commands[0].argv</code> and then <code>record_after.argv</code> from this full plan. It contains only remaining rows; the original full job would rerun approved rows. If the approved sample covers the entire dataset, export it directly.</p>
-    <pre><code>labeling preview latest --human</code></pre>
-    <p>Labeling accepts portable <code>Results.ep</code> artifacts and immediately normalizes each recorded run as a source such as <code>full_run</code>. Metrics and export consume that source directly. With approved-sample reuse, the full source records both accepted-sample and remaining-run provenance.</p>
+    <pre><code>urteil preview latest --human</code></pre>
+    <p>Urteil accepts portable <code>Results.ep</code> artifacts and immediately normalizes each recorded run as a source such as <code>full_run</code>. Metrics and export consume that source directly. With approved-sample reuse, the full source records both accepted-sample and remaining-run provenance.</p>
   </section>
 
   <section id="quality">
     <h2>5. Measure quality and export</h2>
     <pre><code># Optional gold-standard comparison
-labeling gold import data/gold.csv \
+urteil gold import data/gold.csv \
   --id-column comment_id --label-columns stance
-labeling metrics classification \
+urteil metrics classification \
   --reference gold --candidate model_v1 --question stance
 
 # Optional multi-rater aggregation
-labeling aggregate create --method majority-vote \
+urteil aggregate create --method majority-vote \
   --raters model_a,model_b --question stance
 
-labeling export --final-label-source model_v1 \
+urteil export --final-label-source model_v1 \
   --output data/cooked/labeled_comments.csv
-labeling report context
-labeling report template</code></pre>
+urteil report context
+urteil report template</code></pre>
     <p>If no gold labels exist, report disagreement and review representative errors instead of presenting agreement as accuracy. Preserve raw source columns and stable row IDs in the final export.</p>
   </section>
 
   <section id="recover">
     <h2>6. Recover and continue</h2>
-    <pre><code>labeling next
-labeling docs list
-labeling docs search "gold labels"
-labeling docs show troubleshooting</code></pre>
-    <p><code>labeling.yaml</code> is the editable study definition. <code>.labeling/</code> is the append-only audit store for specs, samples, Jobs, plans, Results, metrics, exports, and reports. Use the CLI instead of editing audit records by hand.</p>
+    <pre><code>urteil next
+urteil docs list
+urteil docs search "gold labels"
+urteil docs show troubleshooting</code></pre>
+    <p><code>urteil.yaml</code> is the editable study definition. <code>.urteil/</code> is the append-only audit store for specs, samples, Jobs, plans, Results, metrics, exports, and reports. Use the CLI instead of editing audit records by hand.</p>
   </section>
 
-  <footer>Labeling builds the evidence pipeline; <code>ep</code> runs the jobs. Start small, inspect everything, and make the approval boundary visible.</footer>
+  <footer>Urteil builds the evidence pipeline; <code>ep</code> runs the jobs. Start small, inspect everything, and make the approval boundary visible.</footer>
+<section id="scoring">
+<h2>Evaluate items with a codebook and scorecard</h2>
+<p>Rudin is now part of Urteil. Use <code>urteil scoring</code> for rubric construction, scoring anchors, manual or fitted scorecards, EDSL exports, visualizations, and the worked scoring manual. Existing Rudin rubric and scorecard JSON files remain usable.</p>
+<pre><code>urteil scoring configure rubric.json --fields memo
+urteil generate
+# Follow the sample, execution, and recording workflow above.
+urteil scoring apply scorecard.json --source SOURCE --output scores.csv</code></pre>
+<p>Configuration includes the codebook's definitions and examples in the rating prompts. Applying a scorecard saves criterion contributions and an immutable audit bundle. Changing weights requires no new model calls. Run <code>urteil docs show scoring</code> for the complete workflow and migration guide.</p>
+</section>
 </main>
 </body>
 </html>

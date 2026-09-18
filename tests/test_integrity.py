@@ -8,10 +8,10 @@ import yaml
 from edsl import Agent, Jobs, Model, Results, Scenario
 from edsl.results import Result
 
-from labeling.cli import main
-from labeling.core import read_csv_rows, sha256_file
-from labeling.report_context import MAX_CONTEXT_BYTES
-from labeling.sources import unique_labels
+from urteil.cli import main
+from urteil.core import read_csv_rows, sha256_file
+from urteil.report_context import MAX_CONTEXT_BYTES
+from urteil.sources import unique_labels
 
 
 @pytest.fixture
@@ -36,9 +36,9 @@ def project(tmp_path, monkeypatch, cli):
     (root / "input.csv").write_text("id,text\n1,alpha\n2,beta\n3,gamma\n")
     cli("init", str(root), "--csv", str(root / "input.csv"), "--id-column", "id", "--columns-used", "text")
     monkeypatch.chdir(root)
-    spec = yaml.safe_load(Path("labeling.yaml").read_text())
+    spec = yaml.safe_load(Path("urteil.yaml").read_text())
     spec["model"] = {"name": "test"}
-    Path("labeling.yaml").write_text(yaml.safe_dump(spec))
+    Path("urteil.yaml").write_text(yaml.safe_dump(spec))
     return root
 
 
@@ -82,33 +82,33 @@ def approved_sample(cli, project):
 ])
 def test_validation_rejects_invalid_ids(project, cli, csv, error):
     Path("input.csv").write_text(csv)
-    before = list((project / ".labeling/specs").iterdir())
+    before = list((project / ".urteil/specs").iterdir())
     cli("validate", error=error)
     cli("sample", error=error)
-    assert list((project / ".labeling/specs").iterdir()) == before
+    assert list((project / ".urteil/specs").iterdir()) == before
 
 
 def test_validation_rejects_hidden_prompt_field(project, cli):
-    spec = yaml.safe_load(Path("labeling.yaml").read_text())
+    spec = yaml.safe_load(Path("urteil.yaml").read_text())
     spec["dataset"]["columns_used"] = []
-    Path("labeling.yaml").write_text(yaml.safe_dump(spec))
+    Path("urteil.yaml").write_text(yaml.safe_dump(spec))
     cli("validate", error="excluded_question_field")
     cli("generate", error="excluded_question_field")
-    assert not list((project / ".labeling/generated").iterdir())
+    assert not list((project / ".urteil/generated").iterdir())
 
 
 def test_old_results_cannot_be_approved_as_a_new_sample(project, cli):
     old_plan = sample_plan(cli)
     path = make_results(project, old_plan)
-    spec = yaml.safe_load(Path("labeling.yaml").read_text())
+    spec = yaml.safe_load(Path("urteil.yaml").read_text())
     spec["questions"][0]["prompt"] = "A different rubric"
-    Path("labeling.yaml").write_text(yaml.safe_dump(spec))
+    Path("urteil.yaml").write_text(yaml.safe_dump(spec))
     new_plan = sample_plan(cli)
     record(cli, new_plan, path, error="result_survey_mismatch")
-    assert not list((project / ".labeling/runs").iterdir())
+    assert not list((project / ".urteil/runs").iterdir())
     record(cli, old_plan, path)
     cli("approve", "sample", error="stale_spec")
-    assert not list((project / ".labeling/approvals").iterdir())
+    assert not list((project / ".urteil/approvals").iterdir())
 
 
 def test_unplanned_results_do_not_inherit_latest_sample(project, cli):
@@ -126,9 +126,9 @@ def test_changed_inputs_invalidate_approval_and_full_jobs(project, cli, change, 
     if change == "dataset":
         Path("input.csv").write_text("id,text\n1,CHANGED\n2,beta\n3,gamma\n")
     else:
-        spec = yaml.safe_load(Path("labeling.yaml").read_text())
+        spec = yaml.safe_load(Path("urteil.yaml").read_text())
         spec["questions"][0]["prompt"] += " New criterion."
-        Path("labeling.yaml").write_text(yaml.safe_dump(spec))
+        Path("urteil.yaml").write_text(yaml.safe_dump(spec))
     cli("plan", "full", error=error)
     cli("plan", "full", "--reuse-approved-sample", error=error)
     status = cli("next")
@@ -151,7 +151,7 @@ def test_full_results_must_match_planned_interviews(project, cli, mutation, erro
     cli("generate")
     plan = cli("plan", "full")
     record(cli, plan, make_results(project, plan, mutation), error=error)
-    assert not list((project / ".labeling/runs").iterdir())
+    assert not list((project / ".urteil/runs").iterdir())
 
 
 def test_remaining_results_cannot_substitute_unrelated_ids(project, cli):
@@ -161,7 +161,7 @@ def test_remaining_results_cannot_substitute_unrelated_ids(project, cli):
         for i, row in enumerate(rows):
             row.scenario["id"] = str(998 + i)
     record(cli, plan, make_results(project, plan, replace_ids), error="result_scenario_mismatch")
-    assert len(list((project / ".labeling/runs").iterdir())) == 1
+    assert len(list((project / ".urteil/runs").iterdir())) == 1
 
 
 def test_newer_plan_does_not_change_recorded_full_provenance(project, cli):
@@ -198,9 +198,9 @@ def test_multiple_models_and_iterations_remain_separate_sources(project, cli):
 
 
 def test_multiple_models_reuse_sample_without_collapsing_sources(project, cli):
-    spec = yaml.safe_load(Path("labeling.yaml").read_text())
+    spec = yaml.safe_load(Path("urteil.yaml").read_text())
     spec["models"] = [{"name": "test", "temperature": 0}, {"name": "test", "temperature": 1}]
-    Path("labeling.yaml").write_text(yaml.safe_dump(spec))
+    Path("urteil.yaml").write_text(yaml.safe_dump(spec))
     approved_sample(cli, project)
     plan = cli("plan", "full", "--reuse-approved-sample")
     run = record(cli, plan, make_results(project, plan))
@@ -224,10 +224,10 @@ def test_duplicate_import_cannot_add_extra_votes(project, cli):
 
 
 def test_legacy_duplicate_labels_have_one_vote_and_conflicts_fail():
-    from labeling.core import LabelingError
+    from urteil.core import UrteilError
     row = {"rater_id": "alice", "row_id": "1", "question_name": "label", "label_value": "Yes"}
     assert unique_labels([row, dict(row)]) == [row]
-    with pytest.raises(LabelingError, match="conflicting"):
+    with pytest.raises(UrteilError, match="conflicting"):
         unique_labels([row, {**row, "label_value": "No"}])
 
 
@@ -250,7 +250,7 @@ def test_sampling_and_planning_preserve_previous_jobs(project, cli):
     assert first_plan["commands"][0]["expected_outputs"] != second_plan["commands"][0]["expected_outputs"]
     assert hashes == {path: sha256_file(project / path) for path in artifact_paths}
     cli("generate", error="would_overwrite")
-    assert len(list((project / ".labeling/generated").iterdir())) == 1
+    assert len(list((project / ".urteil/generated").iterdir())) == 1
 
 
 def test_export_requires_explicit_replacement_and_protects_inputs(project, cli):
@@ -261,7 +261,7 @@ def test_export_requires_explicit_replacement_and_protects_inputs(project, cli):
     cli("export", "--replace-output")
     original_hash = sha256_file(project / "input.csv")
     cli("export", "--output", "input.csv", "--replace-output", error="protected_output")
-    cli("export", "--output", ".labeling/evil.csv", "--replace-output", error="protected_output")
+    cli("export", "--output", ".urteil/evil.csv", "--replace-output", error="protected_output")
     assert sha256_file(project / "input.csv") == original_hash
 
 
@@ -287,8 +287,8 @@ def test_status_does_not_initialize_an_empty_directory(tmp_path, monkeypatch, cl
     monkeypatch.chdir(tmp_path)
     status = cli("next")
     assert status["state"]["phase"] == "init"
-    assert status["next"][0]["argv"][:2] == ["labeling", "init"]
-    assert not (tmp_path / ".labeling").exists()
+    assert status["next"][0]["argv"][:2] == ["urteil", "init"]
+    assert not (tmp_path / ".urteil").exists()
 
 
 def test_getting_started_commands_complete_the_documented_handoff(project, cli):
@@ -296,7 +296,7 @@ def test_getting_started_commands_complete_the_documented_handoff(project, cli):
     import re
     import shlex
 
-    from labeling.docs import load_doc
+    from urteil.docs import load_doc
 
     Path("input.csv").write_text("id,text\n" + "".join(f"{i},row {i}\n" for i in range(30)))
     guide = load_doc("getting-started")
@@ -307,7 +307,7 @@ def test_getting_started_commands_complete_the_documented_handoff(project, cli):
             argv = shlex.split(line, comments=True)
             if not argv:
                 continue
-            assert argv[0] == "labeling", "Execution must use the returned plan, never a hardcoded ep job."
+            assert argv[0] == "urteil", "Execution must use the returned plan, never a hardcoded ep job."
             result = cli(*argv[1:])
             if argv[1] == "plan":
                 jobs = Jobs.load(str(project / result["commands"][0]["argv"][2]))
@@ -320,7 +320,7 @@ def test_getting_started_commands_complete_the_documented_handoff(project, cli):
     assert len(planned_ids[0] | planned_ids[1]) == 30
     _, exported = read_csv_rows(project / "data/cooked/labeled_results.csv")
     assert len(exported) == 30
-    assert (project / "writeup/labeling_report_template.md").is_file()
+    assert (project / "writeup/urteil_report_template.md").is_file()
 
 
 @pytest.mark.parametrize("action", ["template", "package"])
@@ -346,9 +346,9 @@ def test_revised_rubric_resumes_full_workflow_after_an_older_full_run(project, c
     approved_sample(cli, project)
     old_plan = cli("plan", "full", "--reuse-approved-sample")
     old = record(cli, old_plan, make_results(project, old_plan))
-    spec = yaml.safe_load(Path("labeling.yaml").read_text())
+    spec = yaml.safe_load(Path("urteil.yaml").read_text())
     spec["questions"][0]["prompt"] += " Revised criterion."
-    Path("labeling.yaml").write_text(yaml.safe_dump(spec))
+    Path("urteil.yaml").write_text(yaml.safe_dump(spec))
     cli("generate", "--job", "revision_2")
     new_sample = sample_plan(cli)
     record(cli, new_sample, make_results(project, new_sample, name="new-sample.ep"))
@@ -361,7 +361,7 @@ def test_revised_rubric_resumes_full_workflow_after_an_older_full_run(project, c
 def test_failed_job_replacement_preserves_the_previous_artifact(tmp_path):
     from types import SimpleNamespace
 
-    from labeling.cli import save_jobs_artifact
+    from urteil.cli import save_jobs_artifact
 
     path = tmp_path / "jobs.ep"
     path.write_bytes(b"original artifact")
