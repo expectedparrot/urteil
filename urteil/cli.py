@@ -1608,6 +1608,9 @@ def build_parser() -> argparse.ArgumentParser:
     rp.add_argument("--replace-output", action="store_true")
     rp.set_defaults(func=command_report)
 
+    p = sub.add_parser("guide", help="Read the workflow guide.")
+    p.set_defaults(func=command_docs_show, topic="workflow")
+
     p = sub.add_parser("docs", help="Read built-in documentation.")
     docs_sub = p.add_subparsers(dest="docs_command", required=True)
     dp = docs_sub.add_parser("list", help="List available doc topics.")
