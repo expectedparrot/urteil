@@ -13,7 +13,7 @@ data labeling, model comparisons, aggregation, and auditable exports.
 existing `labeling.yaml` / `.labeling/` projects are read in place. New projects
 use `urteil.yaml` / `.urteil/`. See the [rename guide](urteil/docs_content/rename.md).
 
-Planning a study with Urteil? Read the [workflow guide](urteil/docs_content/workflow.md) before drafting the plan. It is available before installation.
+Run `urteil guide` for the workflow and `urteil next` in the project directory for the next step. The [workflow guide](urteil/docs_content/workflow.md) is also available before installation.
 
 ## Rubrics and scoring (formerly Rudin)
 
